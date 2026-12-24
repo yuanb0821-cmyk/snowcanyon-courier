@@ -3,7 +3,7 @@
 // through a snowy canyon under the aurora.
 import * as THREE from 'three';
 import { buildTerrain, groundHeight, PLACES } from './terrain.js';
-import { buildLandmarks } from './landmarks.js';
+import { buildLandmarks, animateLandmarks } from './landmarks.js';
 import { buildSky, animateSky } from './sky.js';
 import { buildCourier, moveCourier, MODES } from './player.js';
 import { DeliveryRun } from './quests.js';
@@ -14,24 +14,32 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 3200);
 
-// Dusk lighting: low warm sun, cool sky fill, soft ambient bounce.
-const sun = new THREE.DirectionalLight(0xffb37a, 2.6);
+// Dusk lighting: low warm sun raking across the snow, cool sky fill from
+// the zenith, warm bounce off the snowfields, faint violet ambient.
+const sun = new THREE.DirectionalLight(0xffa668, 3.1);
 sun.position.set(-420, 190, -620);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -260; sun.shadow.camera.right = 260;
-sun.shadow.camera.top = 260; sun.shadow.camera.bottom = -260;
+sun.shadow.camera.left = -230; sun.shadow.camera.right = 230;
+sun.shadow.camera.top = 230; sun.shadow.camera.bottom = -230;
+sun.shadow.camera.near = 50;
 sun.shadow.camera.far = 1800;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 1.4;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0x8fa8ff, 0xffe0c0, 0.85));
-scene.add(new THREE.AmbientLight(0x604a7a, 0.5));
+scene.add(new THREE.HemisphereLight(0x7e96e8, 0xffd9b0, 0.95));
+scene.add(new THREE.AmbientLight(0x554a7a, 0.42));
+// Aurora-green rim light from the north so silhouettes separate at dusk.
+const auroraLight = new THREE.DirectionalLight(0x3fe8b0, 0.35);
+auroraLight.position.set(-120, 420, -700);
+scene.add(auroraLight);
 
 buildTerrain(scene);
 const world = buildLandmarks(scene);
@@ -109,10 +117,10 @@ if (shot) {
   started = true;
   document.getElementById('help').style.display = 'none';
   const poses = {
-    glide:      { pos: [-30, 120, 40],    heading: 2.75, mode: 'glide',      yaw: 0.4,  pitch: 0.22, dist: 46 },
-    village:    { pos: [104, 0, 262],     heading: 0.65, mode: 'walk',       yaw: -0.64, pitch: 0.3,  dist: 44 },
-    lake:       { pos: [-128, 0, 96],     heading: -2.2, mode: 'snowmobile', yaw: 0.93, pitch: 0.24, dist: 46 },
-    lighthouse: { pos: [-188, 95, -230],  heading: -2.35, mode: 'glide',     yaw: 0.8,  pitch: 0.18, dist: 72 },
+    glide:      { pos: [-14, 122, 72],    heading: 2.8,  mode: 'glide',      yaw: 0.42,  pitch: 0.24, dist: 33 },
+    village:    { pos: [116, 0, 252],     heading: 0.65, mode: 'walk',       yaw: -0.58, pitch: 0.26, dist: 34 },
+    lake:       { pos: [-136, 0, 100],    heading: -2.2, mode: 'snowmobile', yaw: 1.28,  pitch: 0.19, dist: 29 },
+    lighthouse: { pos: [-196, 98, -238],  heading: -2.35, mode: 'glide',     yaw: 0.82,  pitch: 0.13, dist: 52 },
   };
   const p = poses[shot] || poses.glide;
   state.pos.set(p.pos[0], p.pos[1] || groundHeight(p.pos[0], p.pos[2]), p.pos[2]);
@@ -135,9 +143,17 @@ function frame() {
   courier.group.position.copy(state.pos);
   courier.group.rotation.y = state.heading;
   const stride = Math.min(Math.abs(state.speed) / 14, 1.6);
-  courier.legs[0].rotation.x = Math.sin(elapsed * 9) * 0.65 * stride;
-  courier.legs[1].rotation.x = -Math.sin(elapsed * 9) * 0.65 * stride;
-  courier.scarfTail.rotation.x = 0.35 + Math.sin(elapsed * 6) * 0.16 + Math.abs(state.speed) * 0.012;
+  const swing = Math.sin(elapsed * 9) * 0.65 * stride;
+  courier.legs[0].rotation.x = state.mode === 'walk' ? swing : -0.85;
+  courier.legs[1].rotation.x = state.mode === 'walk' ? -swing : -0.85;
+  courier.arms[0].rotation.x = state.mode === 'walk' ? -swing * 0.8
+    : state.mode === 'snowmobile' ? -0.95 : -0.25;
+  courier.arms[1].rotation.x = state.mode === 'walk' ? swing * 0.8
+    : state.mode === 'snowmobile' ? -0.95 : -0.25;
+  courier.scarfTail.rotation.x = 0.4 + Math.sin(elapsed * 6) * 0.18 + Math.abs(state.speed) * 0.014;
+  courier.scarfTail.rotation.z = Math.sin(elapsed * 4.3) * 0.14;
+  courier.wing.rotation.z = Math.sin(elapsed * 1.7) * 0.045;
+  courier.wing.rotation.x = Math.sin(elapsed * 2.3) * 0.03;
   courier.group.rotation.z = state.mode === 'glide'
     ? THREE.MathUtils.lerp(courier.group.rotation.z, (input.left ? 0.4 : input.right ? -0.4 : 0.08), dt * 3)
     : 0;
@@ -151,10 +167,13 @@ function frame() {
     g.position.lerpVectors(world.cableBase, world.cableTop, tt);
     g.position.y -= 1.2;
   });
-  world.fall.material.opacity = 0.48 + Math.sin(elapsed * 2.4) * 0.1;
   for (const keeper of Object.values(world.keepers)) {
     keeper.userData.waveArm.rotation.z = -2.25 + Math.sin(elapsed * 5) * 0.45;
+    keeper.position.y = groundHeight(keeper.position.x, keeper.position.z)
+      + Math.abs(Math.sin(elapsed * 2.6)) * 0.16;
   }
+  if (scene.userData.riverMat) scene.userData.riverMat.uniforms.uTime.value = elapsed;
+  animateLandmarks(world, elapsed);
   animateSky(sky, elapsed, state.pos);
 
   // Quest progress and the golden guide pillar.

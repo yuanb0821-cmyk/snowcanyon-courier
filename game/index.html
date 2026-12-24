@@ -5,27 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snowcanyon Courier — 雪峡信使</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#1b2440;font-family:Georgia,'Times New Roman',serif}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b2440;
+    font-family:Georgia,'Times New Roman',serif}
   #scene{position:fixed;inset:0;display:block}
-  .panel{position:fixed;color:#fff7e8;text-shadow:0 1px 6px rgba(10,10,40,.75);pointer-events:none;z-index:5}
-  #title{top:18px;left:22px}
-  #title h1{margin:0;font-size:34px;letter-spacing:2px;font-weight:600}
-  #title p{margin:2px 0 0;font-size:15px;opacity:.92}
-  #quest{top:18px;right:22px;text-align:right;max-width:360px}
-  #quest .label{font-size:12px;letter-spacing:3px;opacity:.85}
-  #questText{font-size:21px;margin-top:2px}
-  #questDist{font-size:15px;opacity:.92}
-  #hud{left:22px;bottom:18px;font-size:15px;line-height:1.55}
-  #hud b{color:#ffd98a}
-  #mode{font-size:19px;color:#ffe9b8}
-  #mapWrap{right:22px;bottom:18px;text-align:center}
-  #minimap{width:190px;height:190px;border-radius:50%;border:2px solid rgba(255,240,210,.75);box-shadow:0 4px 24px rgba(0,0,20,.45);background:#24304f}
-  #mapWrap div{font-size:12px;letter-spacing:2px;margin-top:4px}
-  #banner{top:22%;left:0;right:0;text-align:center;font-size:40px;letter-spacing:3px;opacity:0;transition:opacity .5s}
-  #banner small{display:block;font-size:18px;letter-spacing:1px;margin-top:6px}
-  #help{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;background:rgba(16,22,44,.55);padding:26px 38px;border-radius:16px;border:1px solid rgba(255,230,190,.35)}
-  #help h2{margin:0 0 8px;font-size:30px;letter-spacing:2px}
-  #help p{margin:4px 0;font-size:16px}
+  /* Cinematic vignette + top/bottom gradient so the HUD sits on the scene. */
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:3;
+    background:
+      linear-gradient(to bottom, rgba(14,16,40,.34), transparent 18%,
+        transparent 82%, rgba(14,16,40,.38)),
+      radial-gradient(ellipse at center, transparent 58%, rgba(10,10,34,.42) 100%)}
+  .panel{position:fixed;color:#fff7e8;pointer-events:none;z-index:5;
+    text-shadow:0 1px 8px rgba(10,10,40,.8)}
+  .card{background:rgba(18,22,48,.42);border:1px solid rgba(255,230,190,.28);
+    border-radius:14px;padding:12px 16px;backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    box-shadow:0 6px 28px rgba(6,6,28,.38)}
+  #title{top:20px;left:24px}
+  #title h1{margin:0;font-size:27px;letter-spacing:3.5px;font-weight:600}
+  #title .rule{height:1px;margin:7px 0 6px;
+    background:linear-gradient(to right, rgba(255,217,138,.95), rgba(255,217,138,0))}
+  #title p{margin:0;font-size:13.5px;letter-spacing:.6px;opacity:.94}
+  #quest{top:20px;right:24px;text-align:right;max-width:330px}
+  #quest .label{font-size:10.5px;letter-spacing:3.5px;color:#ffd98a;opacity:.95}
+  #questText{font-size:17.5px;line-height:1.35;margin-top:4px}
+  #questDist{font-size:13px;margin-top:4px;opacity:.92}
+  #hud{left:24px;bottom:20px;font-size:13.5px;line-height:1.65}
+  #hud b{color:#ffd98a;font-weight:600}
+  #mode{font-size:17px;color:#ffe9b8;letter-spacing:.5px}
+  #score{opacity:.92}
+  #mapWrap{right:24px;bottom:20px;text-align:center}
+  #minimap{width:168px;height:168px;border-radius:50%;
+    border:2px solid rgba(255,240,210,.8);
+    box-shadow:0 6px 28px rgba(6,6,28,.5), inset 0 0 0 4px rgba(18,22,48,.35);
+    background:#24304f}
+  #mapWrap div{font-size:10.5px;letter-spacing:3px;margin-top:6px;opacity:.95}
+  #banner{top:20%;left:50%;transform:translateX(-50%);text-align:center;
+    font-size:31px;letter-spacing:2px;opacity:0;transition:opacity .5s;
+    padding:16px 34px;white-space:nowrap}
+  #banner small{display:block;font-size:15px;letter-spacing:1px;margin-top:6px;
+    color:#ffd98a}
+  #help{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;
+    padding:30px 44px}
+  #help h2{margin:0 0 10px;font-size:27px;letter-spacing:2.5px;font-weight:600}
+  #help p{margin:5px 0;font-size:15.5px;line-height:1.55}
+  #help .start{margin-top:14px;color:#ffd98a;letter-spacing:1px}
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.min.js"}}
@@ -33,12 +56,34 @@
 </head>
 <body>
 <canvas id="scene"></canvas>
-<div class="panel" id="title"><h1>SNOWCANYON COURIER</h1><p>雪峡信使 · deliver the dusk post across the canyon</p></div>
-<div class="panel" id="quest"><div class="label">CURRENT DELIVERY</div><div id="questText">—</div><div id="questDist"></div></div>
-<div class="panel" id="hud"><div id="mode">On foot</div><div><b>W A S D</b> move · <b>Mouse drag</b> look · <b>Shift</b> hurry</div><div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Space</b> jump / climb</div><div id="score"></div></div>
-<div class="panel" id="mapWrap"><canvas id="minimap" width="380" height="380"></canvas><div>SNOWCANYON MAP</div></div>
-<div class="panel" id="banner"></div>
-<div class="panel" id="help"><h2>The dusk post is waiting</h2><p>Carry letters between the village, ice lake, waterfall,</p><p>cable station and the lighthouse before the aurora fades.</p><p><b>Click or press any key to start</b></p></div>
+<div id="vignette"></div>
+<div class="panel" id="title">
+  <h1>SNOWCANYON COURIER</h1>
+  <div class="rule"></div>
+  <p>雪峡信使 · deliver the dusk post across the canyon</p>
+</div>
+<div class="panel card" id="quest">
+  <div class="label">CURRENT DELIVERY</div>
+  <div id="questText">—</div>
+  <div id="questDist"></div>
+</div>
+<div class="panel card" id="hud">
+  <div id="mode">On foot</div>
+  <div><b>W A S D</b> move · <b>Mouse drag</b> look · <b>Shift</b> hurry</div>
+  <div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Space</b> jump / climb</div>
+  <div id="score"></div>
+</div>
+<div class="panel" id="mapWrap">
+  <canvas id="minimap" width="380" height="380"></canvas>
+  <div>SNOWCANYON MAP</div>
+</div>
+<div class="panel card" id="banner"></div>
+<div class="panel card" id="help">
+  <h2>The dusk post is waiting</h2>
+  <p>Carry letters between the village, ice lake, waterfall,</p>
+  <p>cable station and the lighthouse before the aurora fades.</p>
+  <p class="start"><b>Click or press any key to start</b></p>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
