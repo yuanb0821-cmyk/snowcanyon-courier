@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowcanyon Courier — 雪峡信使</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b2440;font-family:Georgia,'Times New Roman',serif}
+  #scene{position:fixed;inset:0;display:block}
+  .panel{position:fixed;color:#fff7e8;text-shadow:0 1px 6px rgba(10,10,40,.75);pointer-events:none;z-index:5}
+  #title{top:18px;left:22px}
+  #title h1{margin:0;font-size:34px;letter-spacing:2px;font-weight:600}
+  #title p{margin:2px 0 0;font-size:15px;opacity:.92}
+  #quest{top:18px;right:22px;text-align:right;max-width:360px}
+  #quest .label{font-size:12px;letter-spacing:3px;opacity:.85}
+  #questText{font-size:21px;margin-top:2px}
+  #questDist{font-size:15px;opacity:.92}
+  #hud{left:22px;bottom:18px;font-size:15px;line-height:1.55}
+  #hud b{color:#ffd98a}
+  #mode{font-size:19px;color:#ffe9b8}
+  #mapWrap{right:22px;bottom:18px;text-align:center}
+  #minimap{width:190px;height:190px;border-radius:50%;border:2px solid rgba(255,240,210,.75);box-shadow:0 4px 24px rgba(0,0,20,.45);background:#24304f}
+  #mapWrap div{font-size:12px;letter-spacing:2px;margin-top:4px}
+  #banner{top:22%;left:0;right:0;text-align:center;font-size:40px;letter-spacing:3px;opacity:0;transition:opacity .5s}
+  #banner small{display:block;font-size:18px;letter-spacing:1px;margin-top:6px}
+  #help{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;background:rgba(16,22,44,.55);padding:26px 38px;border-radius:16px;border:1px solid rgba(255,230,190,.35)}
+  #help h2{margin:0 0 8px;font-size:30px;letter-spacing:2px}
+  #help p{margin:4px 0;font-size:16px}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js"}}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="panel" id="title"><h1>SNOWCANYON COURIER</h1><p>雪峡信使 · deliver the dusk post across the canyon</p></div>
+<div class="panel" id="quest"><div class="label">CURRENT DELIVERY</div><div id="questText">—</div><div id="questDist"></div></div>
+<div class="panel" id="hud"><div id="mode">On foot</div><div><b>W A S D</b> move · <b>Mouse drag</b> look · <b>Shift</b> hurry</div><div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Space</b> jump / climb</div><div id="score"></div></div>
+<div class="panel" id="mapWrap"><canvas id="minimap" width="380" height="380"></canvas><div>SNOWCANYON MAP</div></div>
+<div class="panel" id="banner"></div>
+<div class="panel" id="help"><h2>The dusk post is waiting</h2><p>Carry letters between the village, ice lake, waterfall,</p><p>cable station and the lighthouse before the aurora fades.</p><p><b>Click or press any key to start</b></p></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

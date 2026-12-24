@@ -1,0 +1,27 @@
+# Snowcanyon Courier · 雪峡信使
+
+An open-world dusk delivery game. You are the canyon post courier: carry
+letters and parcels between Ember Village, Mirror Ice Lake, Veil Falls,
+the Cable Station and the Aurora Lighthouse, on foot, by snowmobile and
+on a glider wing, under a fading sunset and the northern lights.
+
+## Play
+
+Serve `game/` with any static server and open `index.html` in desktop
+Chrome. No network requests; three.js is vendored under `game/vendor/`.
+
+- **W A S D** move, **mouse drag** look, **Shift** hurry, **Space** jump / climb
+- **1** walk · **2** snowmobile · **3** glide
+- Follow the golden pillar and the round minimap to each delivery.
+  Every leg is timed and graded S / A / B / C.
+
+## Layout
+
+- `game/src/terrain.js` — analytic height field shared by mesh, physics, minimap
+- `game/src/landmarks.js` — village, lake, waterfall, cable car, lighthouse, forest
+- `game/src/sky.js` — dusk gradient, aurora, stars, snowfall
+- `game/src/player.js` — courier, snowmobile, glider and movement
+- `game/src/quests.js` — the five-leg delivery route and grading
+- `game/src/hud.js` — quest card, banner, minimap
+- `game/src/main.js` — scene assembly, input, camera, game loop
+- `main.ts` — hand-in program writing `dossier.json` via `vendor/makefun-game.ts`
