@@ -18,6 +18,12 @@ const windowWarm = new THREE.MeshBasicMaterial({ color: 0xffa64d });
 const redPaint = new THREE.MeshStandardMaterial({ color: 0xb23a30, roughness: 0.68 });
 const whitePaint = new THREE.MeshStandardMaterial({ color: 0xeae3d3, roughness: 0.72 });
 
+// Solid footprints for collision (see collision.js). Everything the
+// courier must not walk through registers here as it is built.
+const colliders = [];
+function addCircle(x, z, r, top) { colliders.push({ type: 'circle', x, z, r, top }); }
+function addObb(x, z, hw, hd, ry, top) { colliders.push({ type: 'obb', x, z, hw, hd, ry, top }); }
+
 // Procedural log-wall texture: horizontal logs with chinking and grain.
 function logWallTexture() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -167,6 +173,8 @@ function cabin(x, z, ry, scale = 1, rand = Math.random) {
   pool.renderOrder = 1;
   g.add(pool);
   g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(scale);
+  addObb(x + Math.sin(ry) * 0.7 * scale, z + Math.cos(ry) * 0.7 * scale,
+    5.35 * scale, 5.1 * scale, ry, y + 10.8 * scale);
   return g;
 }
 
@@ -191,6 +199,7 @@ function signPost(place, text) {
   const back = sign.clone(); back.rotation.y = Math.PI; back.position.z = -0.11; g.add(back);
   g.position.set(place.x + 7, y, place.z + 7);
   g.rotation.y = -0.6;
+  addCircle(place.x + 7, place.z + 7, 0.55, y + 5.9);
   return g;
 }
 
@@ -217,6 +226,7 @@ function lantern(x, z) {
   pool.rotation.x = -Math.PI / 2; pool.position.y = 0.14; pool.renderOrder = 1;
   g.add(pool);
   g.position.set(x, groundHeight(x, z), z);
+  addCircle(x, z, 0.5, groundHeight(x, z) + 5.3);
   return g;
 }
 
@@ -378,6 +388,7 @@ function iceTexture() {
 }
 
 export function buildLandmarks(scene) {
+  colliders.length = 0;
   const keepers = {};
   const rand = seededRandom(20261224);
   if (!sharedDisc) sharedDisc = discTex();
@@ -406,6 +417,7 @@ export function buildLandmarks(scene) {
     g.add(box(0.34, 0.18, 0.34, roofSnow, 0, 1.78, 0));
     g.position.set(x, groundHeight(x, z), z);
     g.rotation.y = -a + Math.PI / 2;
+    addCircle(x + Math.sin(a) * 3.1, z - Math.cos(a) * 3.1, 2.6, groundHeight(x, z) + 1.8);
     scene.add(g);
   }
   // Snowman with carrot nose and stick arms.
@@ -436,6 +448,7 @@ export function buildLandmarks(scene) {
       hatTop.material);
     hatBrim.position.y = 3.98; hatBrim.rotation.z = 0.14; g.add(hatBrim);
     const sx = v.x - 13, sz = v.z + 9;
+    addCircle(sx, sz, 1.25, groundHeight(sx, sz) + 4.4);
     g.position.set(sx, groundHeight(sx, sz), sz);
     g.rotation.y = 0.7;
     scene.add(g);
@@ -505,6 +518,7 @@ export function buildLandmarks(scene) {
     ];
     props.forEach(([kind, x, z, ry], idx) => {
       const y = groundHeight(x, z);
+      addCircle(x, z, kind === 'crate' ? 1.25 : 0.85, y + (idx === 2 ? 3.8 : 2.0));
       if (kind === 'crate') {
         const lift = idx === 2 ? 1.85 : 0;
         const c = box(1.85, 1.85, 1.85, crateMat, x, y + 0.93 + lift, z, ry);
@@ -535,6 +549,7 @@ export function buildLandmarks(scene) {
     sledG.add(box(1.4, 1.0, 1.4, new THREE.MeshStandardMaterial({ color: 0xb98a56, roughness: 0.9 }), 0, 1.75, -0.6));
     sledG.add(box(1.1, 0.8, 1.1, crateMat, 0.1, 2.6, -0.6));
     const sgx = v.x + 16, sgz = v.z + 14;
+    addCircle(sgx, sgz, 2.2, groundHeight(sgx, sgz) + 3.2);
     sledG.position.set(sgx, groundHeight(sgx, sgz), sgz);
     sledG.rotation.y = -0.7;
     scene.add(sledG);
@@ -617,6 +632,7 @@ export function buildLandmarks(scene) {
     const tentGlow = new THREE.PointLight(0xffb45e, 55, 36, 1.9);
     tentGlow.position.set(0, 1.6, 0); tent.add(tentGlow);
     const tx = PLACES.lake.x + 52, tz = PLACES.lake.z - 30;
+    addCircle(tx, tz, 3.1, groundHeight(tx, tz) + 4.3);
     tent.position.set(tx, groundHeight(tx, tz), tz);
     tent.rotation.y = 0.9;
     scene.add(tent);
@@ -707,6 +723,7 @@ export function buildLandmarks(scene) {
     tower.add(wheel);
   }
   tower.position.set(cb.x, cbY, cb.z); scene.add(tower);
+  addCircle(cb.x, cb.z, 3.9, cbY + 30.5);
   scene.add(cabin(cb.x - 14, cb.z + 12, 0.5, 1.15, rand));
   scene.add(lantern(cb.x - 4, cb.z + 14));
   const top = new THREE.Vector3(cb.x + 190, cbY + 122, cb.z - 150);
@@ -807,6 +824,7 @@ export function buildLandmarks(scene) {
   const lhLight = new THREE.PointLight(0xffd98a, 1100, 210, 1.8);
   lhLight.position.y = 43.6; towerG.add(lhLight);
   towerG.position.set(lh.x, lhY, lh.z); scene.add(towerG);
+  addCircle(lh.x, lh.z, 8.7, lhY + 49.5);
   scene.add(cabin(lh.x + 17, lh.z + 13, 2.4, 0.95, rand));
   scene.add(lantern(lh.x + 9, lh.z + 6));
 
@@ -857,6 +875,7 @@ export function buildLandmarks(scene) {
       p.set(x, h + snowY * s.y, z); m.compose(p, q, s);
       snowTiers[ti].setMatrixAt(placed, m);
     });
+    addCircle(x, z, 0.62 * sc + 0.25, h + 13.5 * s.y);
     const pick = rand();
     tc.copy(pineA).lerp(pick > 0.8 ? pineC : pick > 0.45 ? pineB : pineD, rand());
     tc.offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.045);
@@ -884,6 +903,7 @@ export function buildLandmarks(scene) {
     s.set(sc, sc * (0.62 + rand() * 0.4), sc);
     p.set(x, h + 0.35 * sc, z); m.compose(p, q, s); rocks.setMatrixAt(rp, m);
     p.y = h + 0.95 * sc; m.compose(p, q, s); rockSnow.setMatrixAt(rp, m);
+    if (sc > 0.95) addCircle(x, z, 1.15 * sc, h + 1.9 * sc);
     rp++;
   }
   rocks.count = rockSnow.count = rp;
@@ -919,6 +939,7 @@ export function buildLandmarks(scene) {
   for (const [key, place] of Object.entries(PLACES)) {
     const keeper = keeperFigure(coatColors[key], Object.keys(PLACES).indexOf(key));
     keeper.position.set(place.x + 4, groundHeight(place.x + 4, place.z + 4), place.z + 4);
+    addCircle(place.x + 4, place.z + 4, 1.05, groundHeight(place.x + 4, place.z + 4) + 4.6);
     keeper.rotation.y = 0.8;
     scene.add(keeper); keepers[key] = keeper;
     scene.add(signPost(place, place.name));
@@ -974,7 +995,7 @@ export function buildLandmarks(scene) {
   scene.add(pillarGroup);
 
   return {
-    keepers, pillar: pillarGroup, pillarMat, rings, beamPivot, gondolas,
+    colliders, keepers, pillar: pillarGroup, pillarMat, rings, beamPivot, gondolas,
     cableTop: top, cableBase: new THREE.Vector3(cb.x, cbY + 29.4, cb.z),
     fall, fallMat, smoke: smokePuffs, mist,
   };

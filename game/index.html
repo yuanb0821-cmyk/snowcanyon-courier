@@ -49,6 +49,31 @@
   #help h2{margin:0 0 10px;font-size:27px;letter-spacing:2.5px;font-weight:600}
   #help p{margin:5px 0;font-size:15.5px;line-height:1.55}
   #help .start{margin-top:14px;color:#ffd98a;letter-spacing:1px}
+  /* Settings: gear button + slider panel (Esc / Tab toggles). */
+  #gearBtn{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:8;
+    background:rgba(18,22,48,.45);color:#ffe9b8;border:1px solid rgba(255,230,190,.35);
+    border-radius:999px;padding:5px 14px;font-family:Georgia,serif;font-size:12.5px;
+    letter-spacing:1px;cursor:pointer;backdrop-filter:blur(6px)}
+  #gearBtn:hover{background:rgba(38,44,84,.65)}
+  #settings{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.96);
+    z-index:9;width:300px;padding:20px 24px 16px;color:#fff7e8;opacity:0;
+    pointer-events:none;transition:opacity .22s,transform .22s}
+  #settings.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  #settings h2{margin:0 0 4px;font-size:17px;letter-spacing:2px;text-align:center}
+  #settings .sub{text-align:center;font-size:11px;opacity:.85;margin-bottom:12px}
+  #settings label{display:flex;justify-content:space-between;font-size:13px;margin:12px 0 4px}
+  #settings label output{color:#ffd98a;min-width:44px;text-align:right}
+  #settings input[type=range]{width:100%;accent-color:#ffb45e;cursor:pointer}
+  #settings .row{display:flex;gap:10px;margin-top:16px}
+  #settings button{flex:1;background:rgba(255,217,138,.16);color:#ffe9b8;
+    border:1px solid rgba(255,230,190,.4);border-radius:8px;padding:7px 0;
+    font-family:Georgia,serif;font-size:13px;cursor:pointer}
+  #settings button:hover{background:rgba(255,217,138,.3)}
+  /* Mode-switch toast: slides up and fades, paired with the 3D transition. */
+  #modeToast{top:76%;left:50%;transform:translate(-50%,14px);font-size:19px;
+    letter-spacing:2px;padding:9px 26px;opacity:0;transition:opacity .3s,transform .3s;
+    white-space:nowrap}
+  #modeToast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.min.js"}}
@@ -71,6 +96,7 @@
   <div id="mode">On foot</div>
   <div><b>W A S D</b> move · <b>Mouse drag</b> look · <b>Shift</b> hurry</div>
   <div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Space</b> jump / climb</div>
+  <div><b>Esc</b> settings 设置 · sensitivity / camera / speed / volume</div>
   <div id="score"></div>
 </div>
 <div class="panel" id="mapWrap">
@@ -78,6 +104,24 @@
   <div>SNOWCANYON MAP</div>
 </div>
 <div class="panel card" id="banner"></div>
+<div class="panel card" id="modeToast"></div>
+<button id="gearBtn" title="Settings (Esc)">⚙ 设置 Settings</button>
+<div class="card" id="settings">
+  <h2>设置 · Settings</h2>
+  <div class="sub">saved automatically · 自动保存</div>
+  <label>鼠标灵敏度 Sensitivity <output id="oSens"></output></label>
+  <input type="range" id="setSens" min="0.25" max="3" step="0.05">
+  <label>相机距离 Camera distance <output id="oCam"></output></label>
+  <input type="range" id="setCam" min="16" max="70" step="1">
+  <label>移动速度 Move speed <output id="oSpeed"></output></label>
+  <input type="range" id="setSpeed" min="0.6" max="1.6" step="0.05">
+  <label>风声音量 Wind volume <output id="oVol"></output></label>
+  <input type="range" id="setVol" min="0" max="1" step="0.05">
+  <div class="row">
+    <button id="setReset">恢复默认 Reset</button>
+    <button id="setClose">关闭 Close</button>
+  </div>
+</div>
 <div class="panel card" id="help">
   <h2>The dusk post is waiting</h2>
   <p>Carry letters between the village, ice lake, waterfall,</p>

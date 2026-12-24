@@ -7,10 +7,13 @@ import * as THREE from 'three';
 import { groundHeight } from './terrain.js';
 import { softDiscTexture } from './sky.js';
 
+// Per-mode feel: top speed, turn rate, how fast velocity builds toward
+// the throttle (accel), how long she coasts when the key is released
+// (coast, lower = longer glide-out), and body radius for collision.
 export const MODES = {
-  walk:       { label: 'On foot · 步行',        speed: 15, turn: 2.6 },
-  snowmobile: { label: 'Snowmobile · 雪地摩托', speed: 46, turn: 1.7 },
-  glide:      { label: 'Gliding · 滑翔翼',      speed: 40, turn: 1.35 },
+  walk:       { label: 'On foot · 步行',        speed: 15, turn: 2.7, accel: 34, coast: 26, radius: 0.85 },
+  snowmobile: { label: 'Snowmobile · 雪地摩托', speed: 46, turn: 1.75, accel: 30, coast: 13, radius: 1.5 },
+  glide:      { label: 'Gliding · 滑翔翼',      speed: 42, turn: 1.4, accel: 15, coast: 6, radius: 1.1 },
 };
 
 const std = (color, roughness = 0.85, extra = {}) =>
@@ -450,29 +453,108 @@ export function buildCourier(scene) {
   return { group: g, body, head: headG, legs, arms, scarfTail, tailB, lantern, sled, wing };
 }
 
-export function moveCourier(state, input, dt) {
+// Smooth movement: velocity is a vector that accelerates toward the
+// throttle direction and coasts out when released, heading turns with
+// damped angular velocity, steep slopes resist climbing and slide her
+// downhill, and jumps use a rise/fall gravity curve with landing squash.
+// state carries velX/velZ, turnVel, vy, grounded, landTimer, airTime.
+export function moveCourier(state, input, dt, speedScale = 1) {
   const mode = MODES[state.mode];
-  if (input.left) state.heading += mode.turn * dt;
-  if (input.right) state.heading -= mode.turn * dt;
-  const throttle = (input.forward ? 1 : 0) - (input.back ? 0.45 : 0);
-  const target = throttle * mode.speed * (input.hurry ? 1.55 : 1);
-  state.speed += (target - state.speed) * Math.min(1, dt * (state.mode === 'glide' ? 0.9 : 2.4));
-  if (state.mode === 'glide' && state.speed < 16) state.speed = 16;
-  const vx = Math.sin(state.heading) * state.speed;
-  const vz = Math.cos(state.heading) * state.speed;
-  state.pos.x = THREE.MathUtils.clamp(state.pos.x + vx * dt, -430, 430);
-  state.pos.z = THREE.MathUtils.clamp(state.pos.z + vz * dt, -430, 430);
-  const ground = groundHeight(state.pos.x, state.pos.z);
-  if (state.mode === 'glide') {
-    const climb = input.jump ? 9 : 0;
-    state.pos.y += (climb - 3.2) * dt;
-    if (state.pos.y < ground + 2.2) state.pos.y = ground + 2.2;
-    if (state.pos.y > ground + 130) state.pos.y = ground + 130;
+  if (state.velX === undefined) { state.velX = 0; state.velZ = 0; state.turnVel = 0; }
+
+  // --- Turning: angular velocity eases in and out, no instant snaps. ---
+  const turnInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  const turnRate = mode.turn * (state.mode === 'snowmobile'
+    ? 0.55 + 0.45 * Math.min(1, Math.abs(state.speed) / 26) : 1);
+  const targetTurn = turnInput * turnRate;
+  const turnEase = 1 - Math.exp(-dt * (turnInput ? 7 : 9));
+  state.turnVel += (targetTurn - state.turnVel) * turnEase;
+  state.heading += state.turnVel * dt;
+
+  // --- Throttle -> desired velocity, approached with accel/coast rates. ---
+  const throttle = (input.forward ? 1 : 0) - (input.back ? 0.42 : 0);
+  let targetSpeed = throttle * mode.speed * (input.hurry ? 1.5 : 1) * speedScale;
+  if (state.mode === 'glide') targetSpeed = Math.max(targetSpeed, 17); // wing needs airflow
+  const dirX = Math.sin(state.heading), dirZ = Math.cos(state.heading);
+  const wantX = dirX * targetSpeed, wantZ = dirZ * targetSpeed;
+  const dvx = wantX - state.velX, dvz = wantZ - state.velZ;
+  const dv = Math.hypot(dvx, dvz);
+  const rate = (throttle !== 0 ? mode.accel : mode.coast) * (state.grounded === false && state.mode !== 'glide' ? 0.35 : 1);
+  if (dv > 1e-4) {
+    const step = Math.min(dv, rate * dt);
+    state.velX += (dvx / dv) * step;
+    state.velZ += (dvz / dv) * step;
+  }
+
+  // --- Slope feel: steep ground resists climbing, slides her downhill. ---
+  const groundHere = groundHeight(state.pos.x, state.pos.z);
+  if (state.mode !== 'glide' && state.pos.y <= groundHere + 0.6) {
+    const e = 2.2;
+    const gx = (groundHeight(state.pos.x + e, state.pos.z) - groundHeight(state.pos.x - e, state.pos.z)) / (2 * e);
+    const gz = (groundHeight(state.pos.x, state.pos.z + e) - groundHeight(state.pos.x, state.pos.z - e)) / (2 * e);
+    const slope = Math.hypot(gx, gz);
+    if (slope > 0.85) { // ~40 degrees: gravity wins over boots and tracks
+      const slide = (slope - 0.85) * 34 * dt;
+      state.velX -= (gx / slope) * slide;
+      state.velZ -= (gz / slope) * slide;
+    }
+  }
+
+  // --- Integrate, with a step-up limit so cliffs act as walls. ---
+  const nextX = THREE.MathUtils.clamp(state.pos.x + state.velX * dt, -432, 432);
+  const nextZ = THREE.MathUtils.clamp(state.pos.z + state.velZ * dt, -432, 432);
+  const nextGround = groundHeight(nextX, nextZ);
+  const airborne = state.pos.y > groundHere + 1.2;
+  if (state.mode !== 'glide' && !airborne && nextGround - state.pos.y > 3.4) {
+    // Too steep to climb: slide along the face instead of entering it.
+    const tryX = groundHeight(nextX, state.pos.z);
+    const tryZ = groundHeight(state.pos.x, nextZ);
+    if (tryX - state.pos.y <= 3.4) state.pos.x = nextX;
+    else if (tryZ - state.pos.y <= 3.4) state.pos.z = nextZ;
+    else { state.velX *= 0.4; state.velZ *= 0.4; }
   } else {
-    if (input.jump && state.pos.y <= ground + 0.05) state.vy = 8.5;
-    state.vy -= 26 * dt;
+    state.pos.x = nextX;
+    state.pos.z = nextZ;
+  }
+  const ground = groundHeight(state.pos.x, state.pos.z);
+  state.speed = state.velX * dirX + state.velZ * dirZ; // signed, for animation
+
+  // --- Vertical: glide lift/sink easing, jump curve, landing squash. ---
+  state.landTimer = Math.max(0, (state.landTimer || 0) - dt);
+  if (state.mode === 'glide') {
+    const targetVy = input.jump ? 8.5 : -3.4;
+    state.vy += (targetVy - state.vy) * (1 - Math.exp(-dt * 2.2));
     state.pos.y += state.vy * dt;
-    if (state.pos.y < ground) { state.pos.y = ground; state.vy = 0; }
+    const floor = ground + 2.1;
+    if (state.pos.y < floor) { // ground-effect skim: ease up, no snap
+      state.pos.y += Math.min(floor - state.pos.y, dt * 10);
+      if (state.pos.y < ground + 0.25) state.pos.y = ground + 0.25;
+      if (state.vy < 0) state.vy *= 0.4;
+    }
+    if (state.pos.y > ground + 135) { state.pos.y = ground + 135; state.vy = Math.min(state.vy, 0); }
+    state.grounded = false;
+  } else {
+    const wasGrounded = state.grounded;
+    if (input.jump && state.pos.y <= ground + 0.08 && state.vy <= 0.5) {
+      state.vy = state.mode === 'snowmobile' ? 7.5 : 10.5;
+      state.grounded = false;
+    }
+    if (state.pos.y > ground + 0.02 || state.vy > 0) {
+      // Floatier rise, snappier fall: the classic jump curve.
+      state.vy -= (state.vy > 0 ? 27 : 44) * dt;
+      state.pos.y += state.vy * dt;
+      state.airTime = (state.airTime || 0) + dt;
+    }
+    if (state.pos.y <= ground) {
+      if (!wasGrounded && state.vy < -6) state.landTimer = 0.28; // squash cue
+      state.pos.y = ground;
+      state.vy = 0;
+      state.grounded = true;
+      state.airTime = 0;
+    } else {
+      state.grounded = state.pos.y <= ground + 0.08;
+      if (state.grounded) { state.pos.y = ground; state.vy = Math.max(state.vy, 0); }
+    }
   }
   return state;
 }

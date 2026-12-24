@@ -1,11 +1,15 @@
 // Snowcanyon Courier — an open-world dusk delivery ride.
 // Walk, snowmobile and glide between five landmarks, carrying the post
-// through a snowy canyon under the aurora.
+// through a snowy canyon under the aurora. Movement is velocity-based
+// with damped turning, solid landmarks collide, mode switches blend
+// through a short transition, and sensitivity / camera / speed / volume
+// are adjustable in the settings panel (Esc).
 import * as THREE from 'three';
 import { buildTerrain, groundHeight, PLACES } from './terrain.js';
 import { buildLandmarks, animateLandmarks } from './landmarks.js';
 import { buildSky, animateSky } from './sky.js';
 import { buildCourier, moveCourier, MODES } from './player.js';
+import { buildCollisionIndex, resolveCollisions } from './collision.js';
 import { DeliveryRun } from './quests.js';
 import { showBanner, updateQuest, drawMinimap } from './hud.js';
 
@@ -43,33 +47,160 @@ scene.add(auroraLight);
 
 buildTerrain(scene);
 const world = buildLandmarks(scene);
+const collisionIndex = buildCollisionIndex(world.colliders);
 const sky = buildSky(scene);
 const courier = buildCourier(scene);
 const run = new DeliveryRun();
 
 const state = {
-  mode: 'walk', heading: -0.7, speed: 0, vy: 0,
+  mode: 'walk', heading: -0.7, speed: 0, vy: 0, velX: 0, velZ: 0, turnVel: 0,
+  grounded: true, landTimer: 0, airTime: 0,
   pos: new THREE.Vector3(PLACES.village.x - 26, 0, PLACES.village.z + 34),
 };
 state.pos.y = groundHeight(state.pos.x, state.pos.z);
 
 const input = { forward: false, back: false, left: false, right: false, hurry: false, jump: false };
 let started = false;
-let camYaw = state.heading + Math.PI, camPitch = 0.34, camDist = 34;
+let camYaw = state.heading + Math.PI, camPitch = 0.34;
+let camDist = 34, camDistTarget = 34;
+const camTargetSmooth = state.pos.clone().add(new THREE.Vector3(0, 4.2, 0));
+let stridePhase = 0;
 
-function setMode(mode) {
-  state.mode = mode;
-  courier.sled.visible = mode === 'snowmobile';
-  courier.wing.visible = mode === 'glide';
-  if (mode === 'glide') state.pos.y = Math.max(state.pos.y, groundHeight(state.pos.x, state.pos.z) + 26);
-  if (!new URLSearchParams(location.search).get('shot')) {
-    showBanner(MODES[mode].label, mode === 'glide' ? 'Hold Space to climb' : '');
+// ---------------------------------------------------------------- settings
+const SETTINGS_KEY = 'snowcanyon-settings-v1';
+const DEFAULT_SETTINGS = { sensitivity: 1, camDist: 34, moveSpeed: 1, volume: 0.7 };
+const settings = { ...DEFAULT_SETTINGS };
+try {
+  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+  for (const k of Object.keys(DEFAULT_SETTINGS)) {
+    if (typeof saved[k] === 'number' && Number.isFinite(saved[k])) settings[k] = saved[k];
+  }
+} catch { /* private mode etc: defaults are fine */ }
+camDist = camDistTarget = settings.camDist;
+
+const settingsEl = document.getElementById('settings');
+const sliders = {
+  sensitivity: [document.getElementById('setSens'), document.getElementById('oSens'), v => v.toFixed(2) + '×'],
+  camDist: [document.getElementById('setCam'), document.getElementById('oCam'), v => Math.round(v) + ' m'],
+  moveSpeed: [document.getElementById('setSpeed'), document.getElementById('oSpeed'), v => v.toFixed(2) + '×'],
+  volume: [document.getElementById('setVol'), document.getElementById('oVol'), v => Math.round(v * 100) + '%'],
+};
+function refreshSettingsUI() {
+  for (const [key, [el, out, fmt]] of Object.entries(sliders)) {
+    el.value = settings[key];
+    out.textContent = fmt(settings[key]);
   }
 }
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
+}
+for (const [key, [el, out, fmt]] of Object.entries(sliders)) {
+  el.addEventListener('input', () => {
+    settings[key] = parseFloat(el.value);
+    out.textContent = fmt(settings[key]);
+    saveSettings();
+    if (key === 'volume') applyVolume();
+  });
+}
+let settingsOpen = false;
+function toggleSettings(open) {
+  settingsOpen = open === undefined ? !settingsOpen : open;
+  settingsEl.classList.toggle('open', settingsOpen);
+  if (settingsOpen) {
+    refreshSettingsUI();
+    for (const k of Object.keys(input)) input[k] = false; // no stuck keys
+  }
+}
+document.getElementById('gearBtn').addEventListener('click', () => toggleSettings());
+document.getElementById('setClose').addEventListener('click', () => toggleSettings(false));
+document.getElementById('setReset').addEventListener('click', () => {
+  Object.assign(settings, DEFAULT_SETTINGS);
+  refreshSettingsUI(); saveSettings(); applyVolume();
+});
+refreshSettingsUI();
 
+// ---------------------------------------------------------------- wind audio
+// Generated wind (filtered noise), louder with speed; volume in settings.
+let audioCtx = null, windGain = null, windFilter = null;
+function ensureAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const len = audioCtx.sampleRate * 2;
+    const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { // pinkish noise
+      const white = Math.random() * 2 - 1;
+      last = last * 0.96 + white * 0.04;
+      data[i] = last * 3.2;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer; src.loop = true;
+    windFilter = audioCtx.createBiquadFilter();
+    windFilter.type = 'bandpass'; windFilter.frequency.value = 420; windFilter.Q.value = 0.55;
+    windGain = audioCtx.createGain();
+    windGain.gain.value = 0;
+    src.connect(windFilter).connect(windGain).connect(audioCtx.destination);
+    src.start();
+  } catch { audioCtx = null; }
+}
+function applyVolume() { /* per-frame gain below reads settings.volume */ }
+
+// ---------------------------------------------------------------- mode switch
+// Switching blends pose, vehicle scale/position and camera distance over
+// ~0.65s and inherits velocity: no teleporting, no instant pose snaps.
+let transition = null; // { from, to, t, dur }
+const MODE_CAM_OFFSET = { walk: 0, snowmobile: 7, glide: 13 };
+const toastEl = document.getElementById('modeToast');
+let toastTimer = 0;
+function showModeToast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+}
+function setMode(mode, instant = false) {
+  if (mode === state.mode && !transition) return;
+  const from = transition ? transition.to : state.mode;
+  state.mode = mode;
+  if (mode === 'glide') {
+    // Take off with inherited momentum: a gentle lift, never a teleport.
+    state.vy = Math.max(state.vy, 5.5);
+    state.grounded = false;
+  }
+  if (mode === 'walk' && from === 'glide') state.vy = Math.max(state.vy, -12);
+  courier.sled.visible = mode === 'snowmobile' || from === 'snowmobile';
+  courier.wing.visible = mode === 'glide' || from === 'glide';
+  transition = instant ? null : { from, to: mode, t: 0, dur: 0.65 };
+  if (instant) applyVehicleBlend(mode, mode, 1);
+  if (!shot) showModeToast(MODES[mode].label);
+}
+// Vehicle unfold/fold: sled rises into place, wing spreads from folded.
+function applyVehicleBlend(from, to, k) {
+  const sledK = to === 'snowmobile' ? k : from === 'snowmobile' ? 1 - k : 0;
+  const wingK = to === 'glide' ? k : from === 'glide' ? 1 - k : 0;
+  courier.sled.visible = sledK > 0.02;
+  courier.sled.scale.setScalar(0.55 + 0.45 * sledK);
+  courier.sled.position.y = -1.6 * (1 - sledK);
+  courier.wing.visible = wingK > 0.02;
+  courier.wing.scale.set(0.12 + 0.88 * wingK, 0.6 + 0.4 * wingK, 1);
+  courier.wing.position.y = 3.4 + 2.2 * wingK;
+}
+
+// ---------------------------------------------------------------- input
+function markStarted() {
+  if (!started) {
+    started = true;
+    document.getElementById('help').style.display = 'none';
+    ensureAudio();
+  }
+}
 addEventListener('keydown', e => {
-  if (!started) { started = true; document.getElementById('help').style.display = 'none'; }
   const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'tab') { e.preventDefault(); toggleSettings(); return; }
+  if (settingsOpen) return;
+  markStarted();
   if (k === 'w' || k === 'arrowup') input.forward = true;
   if (k === 's' || k === 'arrowdown') input.back = true;
   if (k === 'a' || k === 'arrowleft') input.left = true;
@@ -91,18 +222,23 @@ addEventListener('keyup', e => {
 });
 let dragging = false, lastX = 0, lastY = 0;
 canvas.addEventListener('pointerdown', e => {
+  if (settingsOpen) return;
   dragging = true; lastX = e.clientX; lastY = e.clientY;
-  if (!started) { started = true; document.getElementById('help').style.display = 'none'; }
+  markStarted();
 });
 addEventListener('pointerup', () => { dragging = false; });
 addEventListener('pointermove', e => {
-  if (!dragging) return;
-  camYaw -= (e.clientX - lastX) * 0.005;
-  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastY) * 0.004, 0.05, 1.15);
+  if (!dragging || settingsOpen) return;
+  // Sensitivity slider scales both axes directly.
+  camYaw -= (e.clientX - lastX) * 0.005 * settings.sensitivity;
+  camPitch = THREE.MathUtils.clamp(
+    camPitch + (e.clientY - lastY) * 0.004 * settings.sensitivity, 0.02, 1.2);
   lastX = e.clientX; lastY = e.clientY;
 });
 addEventListener('wheel', e => {
-  camDist = THREE.MathUtils.clamp(camDist + Math.sign(e.deltaY) * 4, 14, 90);
+  if (settingsOpen) return;
+  settings.camDist = THREE.MathUtils.clamp(settings.camDist + Math.sign(e.deltaY) * 3, 16, 70);
+  saveSettings(); refreshSettingsUI();
 });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -116,23 +252,84 @@ const shot = new URLSearchParams(location.search).get('shot');
 if (shot) {
   started = true;
   document.getElementById('help').style.display = 'none';
+  document.getElementById('gearBtn').style.display = 'none';
   const poses = {
-    // Cover: courier gliding toward Ember Village, cabins + dusk behind her.
     glide:      { pos: [104, 64, 158],   heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.42, pitch: 0.1, dist: 17 },
-    // Village: courier strides toward the keeper, cabin fronts + lights behind.
     village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.78,                  pitch: 0.12, dist: 14 },
-    // Lake: side-on speed shot past the keeper and sign.
     lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 1.15, pitch: 0.1,  dist: 16 },
-    // Lighthouse: profile glide, tower + beam in the background.
     lighthouse: { pos: [-192, 102, -228], heading: -2.42, mode: 'glide',    yaw: 1.02,                  pitch: 0.08, dist: 24 },
   };
   const p = poses[shot] || poses.glide;
   state.pos.set(p.pos[0], p.pos[1] || groundHeight(p.pos[0], p.pos[2]), p.pos[2]);
-  state.heading = p.heading; camYaw = p.yaw; camPitch = p.pitch; camDist = p.dist;
-  setMode(p.mode);
+  state.heading = p.heading; camYaw = p.yaw; camPitch = p.pitch;
+  camDist = camDistTarget = p.dist;
+  camTargetSmooth.copy(state.pos).y += 4.2;
+  setMode(p.mode, true);
   if (shot === 'lake') { run.leg = 0; run.phase = 'deliver'; }
   if (shot === 'lighthouse') { run.leg = 3; run.phase = 'deliver'; }
 }
+
+// ---------------------------------------------------------------- poses
+// One numeric pose per mode; transitions lerp every field.
+function poseFor(mode, elapsed) {
+  const speedAbs = Math.abs(state.speed);
+  const stride = Math.min(speedAbs / 14, 1.6);
+  const swing = Math.sin(stridePhase) * 0.72 * stride;
+  const lean = THREE.MathUtils.clamp(state.turnVel * 0.16, -0.3, 0.3);
+  if (mode === 'walk') {
+    const squash = state.landTimer > 0 ? Math.sin((state.landTimer / 0.28) * Math.PI) * 0.16 : 0;
+    return {
+      bodyY: Math.abs(Math.sin(stridePhase)) * 0.13 * stride - squash,
+      bodyZ: 0, bodyRX: 0.1 * stride + squash * 0.7,
+      bodyRZ: Math.sin(stridePhase) * 0.035 * stride + lean * 0.5,
+      legLX: swing, legRX: -swing, legLZ: 0, legRZ: 0,
+      kneeL: Math.max(0, -Math.cos(stridePhase)) * 0.95 * stride + 0.06 + squash * 1.6,
+      kneeR: Math.max(0, Math.cos(stridePhase)) * 0.95 * stride + 0.06 + squash * 1.6,
+      armLX: -swing * 0.85, armRX: swing * 0.85, armLZ: -0.16, armRZ: 0.16,
+      elbowL: -0.45 - Math.max(0, swing) * 0.5,
+      elbowR: -0.45 - Math.max(0, -swing) * 0.5,
+      headX: 0, headY: Math.sin(elapsed * 0.7) * 0.14,
+    };
+  }
+  if (mode === 'snowmobile') {
+    return {
+      bodyY: -0.52 + Math.sin(elapsed * 13) * 0.015, bodyZ: -0.55,
+      bodyRX: 0.34, bodyRZ: lean,
+      legLX: -1.42, legRX: -1.42, legLZ: -0.34, legRZ: 0.34,
+      kneeL: 1.62, kneeR: 1.62,
+      armLX: -1.02, armRX: -1.02, armLZ: -0.42, armRZ: 0.42,
+      elbowL: -0.38, elbowR: -0.38,
+      headX: -0.22, headY: THREE.MathUtils.clamp(state.turnVel * 0.22, -0.35, 0.35),
+    };
+  }
+  return { // glide: prone hang under the wing
+    bodyY: 1.55, bodyZ: -0.4, bodyRX: 1.08, bodyRZ: lean * 0.6,
+    legLX: 0.16 + Math.sin(elapsed * 2.1) * 0.09,
+    legRX: 0.16 - Math.sin(elapsed * 2.1) * 0.09,
+    legLZ: -0.06, legRZ: 0.06,
+    kneeL: 0.34 + Math.sin(elapsed * 2.1 + 1) * 0.12,
+    kneeR: 0.34 - Math.sin(elapsed * 2.1 + 1) * 0.12,
+    armLX: -2.35, armRX: -2.35, armLZ: -0.5, armRZ: 0.5,
+    elbowL: -0.3, elbowR: -0.3,
+    headX: -0.85, headY: Math.sin(elapsed * 0.5) * 0.18,
+  };
+}
+function applyPose(pose) {
+  const [armL, armR] = courier.arms;
+  const [legL, legR] = courier.legs;
+  courier.body.position.set(0, pose.bodyY, pose.bodyZ);
+  courier.body.rotation.set(pose.bodyRX, 0, pose.bodyRZ);
+  legL.hip.rotation.set(pose.legLX, 0, pose.legLZ);
+  legR.hip.rotation.set(pose.legRX, 0, pose.legRZ);
+  legL.knee.rotation.x = pose.kneeL;
+  legR.knee.rotation.x = pose.kneeR;
+  armL.shoulder.rotation.set(pose.armLX, 0, pose.armLZ);
+  armR.shoulder.rotation.set(pose.armRX, 0, pose.armRZ);
+  armL.elbow.rotation.x = pose.elbowL;
+  armR.elbow.rotation.x = pose.elbowR;
+  courier.head.rotation.set(pose.headX, pose.headY, 0);
+}
+const smooth = t => t * t * (3 - 2 * t);
 
 const clock = new THREE.Clock();
 let elapsed = 0, mapTimer = 0;
@@ -141,56 +338,37 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
-  if (started && !shot) moveCourier(state, input, dt);
+  if (started && !shot && !settingsOpen) {
+    moveCourier(state, input, dt, settings.moveSpeed);
+    // Solid world: slide out of cabins, trees, towers, keepers.
+    resolveCollisions(state.pos, state.pos.y, MODES[state.mode].radius, collisionIndex);
+    // Collision may have pushed her into a slope; never sink under terrain.
+    const g = groundHeight(state.pos.x, state.pos.z);
+    if (state.mode !== 'glide' && state.pos.y < g) state.pos.y = g;
+  }
+  // Stride phase advances with actual speed, so feet match the ground.
+  stridePhase += Math.abs(state.speed) * dt * 0.62;
 
-  // Courier body language: articulated stride, seated grip, prone hang.
+  // Mode transition progress drives pose + vehicle + camera blends.
+  let blendK = 1;
+  if (transition) {
+    transition.t += dt;
+    blendK = smooth(Math.min(1, transition.t / transition.dur));
+    applyVehicleBlend(transition.from, transition.to, blendK);
+    if (transition.t >= transition.dur) transition = null;
+  }
+  const pose = poseFor(state.mode, elapsed);
+  if (transition) {
+    const fromPose = poseFor(transition.from, elapsed);
+    for (const key of Object.keys(pose)) {
+      pose[key] = fromPose[key] + (pose[key] - fromPose[key]) * blendK;
+    }
+  }
+  applyPose(pose);
+
   courier.group.position.copy(state.pos);
   courier.group.rotation.y = state.heading;
   const stride = Math.min(Math.abs(state.speed) / 14, 1.6);
-  const swing = Math.sin(elapsed * 9) * 0.72 * stride;
-  const [armL, armR] = courier.arms;
-  const [legL, legR] = courier.legs;
-  if (state.mode === 'walk') {
-    courier.body.position.set(0, Math.abs(Math.sin(elapsed * 9)) * 0.13 * stride, 0);
-    courier.body.rotation.set(0.1 * stride, 0, Math.sin(elapsed * 9) * 0.035 * stride);
-    legL.hip.rotation.x = swing;
-    legR.hip.rotation.x = -swing;
-    legL.knee.rotation.x = Math.max(0, -Math.cos(elapsed * 9)) * 0.95 * stride + 0.06;
-    legR.knee.rotation.x = Math.max(0, Math.cos(elapsed * 9)) * 0.95 * stride + 0.06;
-    armL.shoulder.rotation.set(-swing * 0.85, 0, -0.16);
-    armR.shoulder.rotation.set(swing * 0.85, 0, 0.16);
-    armL.elbow.rotation.x = -0.45 - Math.max(0, swing) * 0.5;
-    armR.elbow.rotation.x = -0.45 - Math.max(0, -swing) * 0.5;
-    courier.head.rotation.set(0, Math.sin(elapsed * 0.7) * 0.14, 0);
-  } else if (state.mode === 'snowmobile') {
-    // Seated: hips dropped to the saddle, knees bent to the boards,
-    // both hands on the grips, torso leaning into the wind.
-    courier.body.position.set(0, -0.52, -0.55);
-    courier.body.rotation.set(0.34 + Math.sin(elapsed * 13) * 0.012, 0,
-      (input.left ? 0.14 : input.right ? -0.14 : 0));
-    legL.hip.rotation.x = legR.hip.rotation.x = -1.42;
-    legL.hip.rotation.z = -0.34; legR.hip.rotation.z = 0.34;
-    legL.knee.rotation.x = legR.knee.rotation.x = 1.62;
-    armL.shoulder.rotation.set(-1.02, 0, -0.42);
-    armR.shoulder.rotation.set(-1.02, 0, 0.42);
-    armL.elbow.rotation.x = armR.elbow.rotation.x = -0.38;
-    courier.head.rotation.set(-0.22, (input.left ? 0.3 : input.right ? -0.3 : 0), 0);
-  } else {
-    // Prone hang under the wing: body pitched forward, arms up to the
-    // control bar, legs trailing with a gentle scissor.
-    courier.body.position.set(0, 1.55, -0.4);
-    courier.body.rotation.set(1.08, 0, 0);
-    legL.hip.rotation.x = 0.16 + Math.sin(elapsed * 2.1) * 0.09;
-    legR.hip.rotation.x = 0.16 - Math.sin(elapsed * 2.1) * 0.09;
-    legL.hip.rotation.z = -0.06; legR.hip.rotation.z = 0.06;
-    legL.knee.rotation.x = 0.34 + Math.sin(elapsed * 2.1 + 1) * 0.12;
-    legR.knee.rotation.x = 0.34 - Math.sin(elapsed * 2.1 + 1) * 0.12;
-    armL.shoulder.rotation.set(-2.35, 0, -0.5);
-    armR.shoulder.rotation.set(-2.35, 0, 0.5);
-    armL.elbow.rotation.x = armR.elbow.rotation.x = -0.3;
-    courier.head.rotation.set(-0.85, Math.sin(elapsed * 0.5) * 0.18, 0);
-  }
-  if (state.mode === 'walk') { legL.hip.rotation.z = legR.hip.rotation.z = 0; }
   courier.scarfTail.rotation.x = 0.35 + Math.sin(elapsed * 6) * 0.2 + Math.abs(state.speed) * 0.02;
   courier.scarfTail.rotation.z = Math.sin(elapsed * 4.3) * 0.16;
   courier.tailB.rotation.x = Math.sin(elapsed * 7.3) * 0.35 + Math.abs(state.speed) * 0.012;
@@ -198,9 +376,12 @@ function frame() {
   courier.lantern.rotation.z = Math.cos(elapsed * 4.2) * 0.1;
   courier.wing.rotation.z = Math.sin(elapsed * 1.7) * 0.045;
   courier.wing.rotation.x = Math.sin(elapsed * 2.3) * 0.03;
-  courier.group.rotation.z = state.mode === 'glide'
-    ? THREE.MathUtils.lerp(courier.group.rotation.z, (input.left ? 0.4 : input.right ? -0.4 : 0.08), dt * 3)
-    : 0;
+  const bankTarget = state.mode === 'glide'
+    ? THREE.MathUtils.clamp(state.turnVel * 0.32, -0.45, 0.45)
+    : state.mode === 'snowmobile'
+      ? THREE.MathUtils.clamp(state.turnVel * 0.14, -0.2, 0.2) : 0;
+  courier.group.rotation.z += (bankTarget - courier.group.rotation.z)
+    * (1 - Math.exp(-dt * 4));
 
   // World life: lighthouse beam, gondolas, waterfall shimmer, waving keepers.
   world.beamPivot.rotation.y = elapsed * 0.55;
@@ -238,20 +419,44 @@ function frame() {
   mapTimer -= dt;
   if (mapTimer <= 0) { drawMinimap(state.pos, state.heading, run.targetKey); mapTimer = 0.12; }
 
-  // Chase camera with mouse orbit; sun shadow follows the courier.
+  // Chase camera: damped target + distance, terrain and obstacle aware so
+  // it pulls in instead of clipping through cabins or the lighthouse.
+  if (!shot) camDistTarget = settings.camDist + MODE_CAM_OFFSET[state.mode];
+  camDist += (camDistTarget - camDist) * (1 - Math.exp(-dt * 3.2));
   const camTarget = state.pos.clone().add(new THREE.Vector3(0, 4.2, 0));
-  const camPos = camTarget.clone().add(new THREE.Vector3(
+  camTargetSmooth.lerp(camTarget, shot ? 1 : 1 - Math.exp(-dt * 7));
+  const camDir = new THREE.Vector3(
     Math.sin(camYaw) * Math.cos(camPitch),
     Math.sin(camPitch),
-    Math.cos(camYaw) * Math.cos(camPitch),
-  ).multiplyScalar(camDist));
-  const minY = groundHeight(camPos.x, camPos.z) + 3;
+    Math.cos(camYaw) * Math.cos(camPitch));
+  const camPos = camTargetSmooth.clone().add(camDir.multiplyScalar(camDist));
+  const minY = groundHeight(camPos.x, camPos.z) + 2.6;
   if (camPos.y < minY) camPos.y = minY;
-  camera.position.lerp(camPos, shot ? 1 : Math.min(1, dt * 5));
-  camera.lookAt(camTarget);
+  if (!shot) resolveCollisions(camPos, camPos.y - 1.5, 1.4, collisionIndex);
+  camera.position.lerp(camPos, shot ? 1 : 1 - Math.exp(-dt * 5.5));
+  camera.lookAt(camTargetSmooth);
   sun.position.set(state.pos.x - 420, state.pos.y + 260, state.pos.z - 620);
   sun.target.position.copy(state.pos);
+
+  // Wind follows speed and the volume setting.
+  if (windGain && audioCtx) {
+    const speedFrac = Math.min(1, Math.abs(state.speed) / 44);
+    const targetGain = settings.volume * (0.015 + speedFrac * 0.11);
+    windGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.25);
+    windFilter.frequency.setTargetAtTime(340 + speedFrac * 620, audioCtx.currentTime, 0.3);
+  }
 
   renderer.render(scene, camera);
 }
 frame();
+
+// Test/debug hook: lets automated checks drive the real game state.
+window.__game = {
+  state, input, settings, setMode, toggleSettings,
+  get transition() { return transition; },
+  get camYaw() { return camYaw; },
+  get camDist() { return camDist; },
+  colliders: world.colliders, collisionIndex,
+  groundHeight, PLACES,
+  start() { markStarted(); },
+};
