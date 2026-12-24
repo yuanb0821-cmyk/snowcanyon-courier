@@ -1,14 +1,15 @@
 // Snowcanyon Courier — an open-world dusk delivery ride.
 // Walk, snowmobile and glide between five landmarks, carrying the post
-// through a snowy canyon under the aurora. Movement is velocity-based
-// with damped turning, solid landmarks collide, mode switches blend
+// through a snowy canyon under the aurora. Movement is camera-relative
+// (WASD follows the view) and velocity-based with damped turning,
+// solid landmarks collide, mode switches blend
 // through a short transition, and sensitivity / camera / speed / volume
 // are adjustable in the settings panel (Esc).
 import * as THREE from 'three';
 import { buildTerrain, groundHeight, PLACES } from './terrain.js';
 import { buildLandmarks, animateLandmarks } from './landmarks.js';
 import { buildSky, animateSky } from './sky.js';
-import { buildCourier, moveCourier, MODES } from './player.js';
+import { buildCourier, moveCourier, MODES, wrapAngle } from './player.js';
 import { buildCollisionIndex, resolveCollisions } from './collision.js';
 import { DeliveryRun } from './quests.js';
 import { showBanner, updateQuest, drawMinimap } from './hud.js';
@@ -220,7 +221,7 @@ addEventListener('keyup', e => {
   if (k === 'shift') input.hurry = false;
   if (k === ' ') input.jump = false;
 });
-let dragging = false, lastX = 0, lastY = 0;
+let dragging = false, lastX = 0, lastY = 0, lastDragAt = -10;
 canvas.addEventListener('pointerdown', e => {
   if (settingsOpen) return;
   dragging = true; lastX = e.clientX; lastY = e.clientY;
@@ -233,7 +234,7 @@ addEventListener('pointermove', e => {
   camYaw -= (e.clientX - lastX) * 0.005 * settings.sensitivity;
   camPitch = THREE.MathUtils.clamp(
     camPitch + (e.clientY - lastY) * 0.004 * settings.sensitivity, 0.02, 1.2);
-  lastX = e.clientX; lastY = e.clientY;
+  lastX = e.clientX; lastY = e.clientY; lastDragAt = elapsed;
 });
 addEventListener('wheel', e => {
   if (settingsOpen) return;
@@ -339,7 +340,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
   if (started && !shot && !settingsOpen) {
-    moveCourier(state, input, dt, settings.moveSpeed);
+    moveCourier(state, input, dt, settings.moveSpeed, camYaw);
     // Solid world: slide out of cabins, trees, towers, keepers.
     resolveCollisions(state.pos, state.pos.y, MODES[state.mode].radius, collisionIndex);
     // Collision may have pushed her into a slope; never sink under terrain.
@@ -418,6 +419,30 @@ function frame() {
   updateQuest(run, state.pos, MODES[state.mode].label);
   mapTimer -= dt;
   if (mapTimer <= 0) { drawMinimap(state.pos, state.heading, run.targetKey); mapTimer = 0.12; }
+
+  // Gentle auto-follow: while moving and not dragging (and not just
+  // after a drag), the camera eases in behind her heading so the view
+  // and the WASD directions stay in agreement. It never fights the
+  // player: running back toward the camera leaves the view alone.
+  if (!shot && started && !dragging && elapsed - lastDragAt > 1.4) {
+    const v = Math.hypot(state.velX, state.velZ);
+    if (v > 4) {
+      const behind = state.heading + Math.PI;
+      const diff = wrapAngle(behind - camYaw);
+      if (Math.abs(diff) < 1.9) {
+        camYaw += diff * (1 - Math.exp(-dt * 0.55));
+      }
+    }
+  }
+  // Speed FOV: a few degrees wider on the sled / wing for pace feel.
+  if (!shot) {
+    const v = Math.hypot(state.velX, state.velZ);
+    const targetFov = 50 + Math.min(8, Math.max(0, v - 14) * 0.22);
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 3));
+      camera.updateProjectionMatrix();
+    }
+  }
 
   // Chase camera: damped target + distance, terrain and obstacle aware so
   // it pulls in instead of clipping through cabins or the lighthouse.

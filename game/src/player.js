@@ -11,10 +11,38 @@ import { softDiscTexture } from './sky.js';
 // the throttle (accel), how long she coasts when the key is released
 // (coast, lower = longer glide-out), and body radius for collision.
 export const MODES = {
-  walk:       { label: 'On foot · 步行',        speed: 15, turn: 2.7, accel: 34, coast: 26, radius: 0.85 },
-  snowmobile: { label: 'Snowmobile · 雪地摩托', speed: 46, turn: 1.75, accel: 30, coast: 13, radius: 1.5 },
-  glide:      { label: 'Gliding · 滑翔翼',      speed: 42, turn: 1.4, accel: 15, coast: 6, radius: 1.1 },
+  walk:       { label: 'On foot · 步行',        speed: 15, turn: 7.5, accel: 52, coast: 28, radius: 0.85 },
+  snowmobile: { label: 'Snowmobile · 雪地摩托', speed: 46, turn: 2.1, accel: 34, coast: 15, radius: 1.5 },
+  glide:      { label: 'Gliding · 滑翔翼',      speed: 42, turn: 1.65, accel: 15, coast: 6, radius: 1.1 },
 };
+
+// Wrap an angle to [-PI, PI].
+export function wrapAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+// Camera-relative move direction: W heads away from the camera (screen
+// forward), A/D strafe relative to the view, S comes back toward it.
+// camYaw is the camera orbit angle used in main.js (camera sits at
+// target + (sin,cos)(camYaw) * dist, looking back at the target), so
+// screen forward on the ground is -(sin,cos)(camYaw) and screen right
+// is (cos,-sin)(camYaw). Returns a normalized {x,z} plus input magnitude
+// (diagonals are normalized, never faster than straight lines).
+export function cameraRelativeDir(input, camYaw) {
+  const f = (input.forward ? 1 : 0) - (input.back ? 1 : 0);
+  const r = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const mag = Math.hypot(f, r);
+  if (mag < 1e-6) return { x: 0, z: 0, mag: 0 };
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+  const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+  return {
+    x: (fx * f + rx * r) / mag,
+    z: (fz * f + rz * r) / mag,
+    mag: Math.min(1, mag),
+  };
+}
 
 const std = (color, roughness = 0.85, extra = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -453,33 +481,83 @@ export function buildCourier(scene) {
   return { group: g, body, head: headG, legs, arms, scarfTail, tailB, lantern, sled, wing };
 }
 
-// Smooth movement: velocity is a vector that accelerates toward the
-// throttle direction and coasts out when released, heading turns with
-// damped angular velocity, steep slopes resist climbing and slide her
-// downhill, and jumps use a rise/fall gravity curve with landing squash.
+// Smooth, camera-relative movement: WASD is read against the camera
+// (W = screen forward, A/D = strafe, S = back toward the camera) and
+// the courier smoothly turns to face where she is going, so rotating
+// the view while holding a key bends her path with it. On foot she
+// turns fast and runs in the input direction; the snowmobile steers
+// like a vehicle (turn radius grows with speed, throttle builds as
+// the nose lines up with the desired direction); the wing banks
+// toward the view-guided direction and keeps its airflow. Velocity
+// accelerates toward the target and coasts out when released, steep
+// slopes resist climbing and slide her downhill, and jumps use a
+// rise/fall gravity curve with landing squash. Passing camYaw=null
+// keeps the legacy heading-relative steering (headless tests).
 // state carries velX/velZ, turnVel, vy, grounded, landTimer, airTime.
-export function moveCourier(state, input, dt, speedScale = 1) {
+export function moveCourier(state, input, dt, speedScale = 1, camYaw = null) {
   const mode = MODES[state.mode];
   if (state.velX === undefined) { state.velX = 0; state.velZ = 0; state.turnVel = 0; }
+  let wantX = 0, wantZ = 0, hasInput = false;
 
-  // --- Turning: angular velocity eases in and out, no instant snaps. ---
-  const turnInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  const turnRate = mode.turn * (state.mode === 'snowmobile'
-    ? 0.55 + 0.45 * Math.min(1, Math.abs(state.speed) / 26) : 1);
-  const targetTurn = turnInput * turnRate;
-  const turnEase = 1 - Math.exp(-dt * (turnInput ? 7 : 9));
-  state.turnVel += (targetTurn - state.turnVel) * turnEase;
-  state.heading += state.turnVel * dt;
-
-  // --- Throttle -> desired velocity, approached with accel/coast rates. ---
-  const throttle = (input.forward ? 1 : 0) - (input.back ? 0.42 : 0);
-  let targetSpeed = throttle * mode.speed * (input.hurry ? 1.5 : 1) * speedScale;
-  if (state.mode === 'glide') targetSpeed = Math.max(targetSpeed, 17); // wing needs airflow
+  if (camYaw !== null && camYaw !== undefined) {
+    const dir = cameraRelativeDir(input, camYaw);
+    hasInput = dir.mag > 0;
+    if (hasInput) {
+      const desired = Math.atan2(dir.x, dir.z); // heading convention
+      const diff = wrapAngle(desired - state.heading);
+      // Max turn rate per mode; the sled's radius grows with speed.
+      let maxTurn = mode.turn;
+      if (state.mode === 'snowmobile') {
+        const v = Math.hypot(state.velX, state.velZ);
+        maxTurn = mode.turn * (14 / (14 + v * 0.55)) + 0.55;
+      }
+      // Critically-damped-ish approach: quick to face the move
+      // direction, easing in as she lines up, never snapping.
+      const targetTurn = THREE.MathUtils.clamp(diff * 9, -maxTurn, maxTurn);
+      state.turnVel += (targetTurn - state.turnVel) * (1 - Math.exp(-dt * 11));
+      state.heading = wrapAngle(state.heading + state.turnVel * dt);
+      const top = mode.speed * (input.hurry ? 1.5 : 1) * speedScale * dir.mag;
+      if (state.mode === 'walk') {
+        // Run straight in the input direction while the body turns.
+        wantX = dir.x * top; wantZ = dir.z * top;
+      } else {
+        // Vehicle / wing: thrust along the nose, scaled by how well
+        // it lines up with where the player is pointing the view.
+        const align = Math.max(0, Math.cos(diff));
+        const thrust = state.mode === 'glide'
+          ? Math.max(17, top * (0.45 + 0.55 * align))
+          : top * align * align;
+        wantX = Math.sin(state.heading) * thrust;
+        wantZ = Math.cos(state.heading) * thrust;
+      }
+    } else {
+      state.turnVel *= Math.exp(-dt * 9);
+      if (state.mode === 'glide') { // wing needs airflow even hands-off
+        wantX = Math.sin(state.heading) * 17;
+        wantZ = Math.cos(state.heading) * 17;
+      }
+    }
+  } else {
+    // Legacy heading-relative steering (A/D turn, W along heading).
+    const turnInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const turnRate = (state.mode === 'walk' ? 2.7 : mode.turn)
+      * (state.mode === 'snowmobile'
+        ? 0.55 + 0.45 * Math.min(1, Math.abs(state.speed) / 26) : 1);
+    const targetTurn = turnInput * turnRate;
+    state.turnVel += (targetTurn - state.turnVel)
+      * (1 - Math.exp(-dt * (turnInput ? 7 : 9)));
+    state.heading += state.turnVel * dt;
+    const throttle = (input.forward ? 1 : 0) - (input.back ? 0.42 : 0);
+    hasInput = throttle !== 0;
+    let targetSpeed = throttle * mode.speed * (input.hurry ? 1.5 : 1) * speedScale;
+    if (state.mode === 'glide') targetSpeed = Math.max(targetSpeed, 17);
+    wantX = Math.sin(state.heading) * targetSpeed;
+    wantZ = Math.cos(state.heading) * targetSpeed;
+  }
   const dirX = Math.sin(state.heading), dirZ = Math.cos(state.heading);
-  const wantX = dirX * targetSpeed, wantZ = dirZ * targetSpeed;
   const dvx = wantX - state.velX, dvz = wantZ - state.velZ;
   const dv = Math.hypot(dvx, dvz);
-  const rate = (throttle !== 0 ? mode.accel : mode.coast) * (state.grounded === false && state.mode !== 'glide' ? 0.35 : 1);
+  const rate = (hasInput ? mode.accel : mode.coast) * (state.grounded === false && state.mode !== 'glide' ? 0.35 : 1);
   if (dv > 1e-4) {
     const step = Math.min(dv, rate * dt);
     state.velX += (dvx / dv) * step;

@@ -16,15 +16,21 @@ on a glider wing, under a fading sunset and the northern lights.
 Serve `game/` with any static server and open `index.html` in desktop
 Chrome. No network requests; three.js is vendored under `game/vendor/`.
 
-- **W A S D** move, **mouse drag** look, **Shift** hurry, **Space** jump / climb
+- **W A S D** move **relative to the camera** (W = screen forward,
+  A/D strafe, S back; arrow keys work too), **mouse drag** look —
+  holding a key while turning the view bends your path with it, and
+  the camera gently eases in behind you while you move. **Shift**
+  hurry, **Space** jump / climb
 - **1** walk · **2** snowmobile · **3** glide — switching blends pose,
   vehicle and camera over ~0.65s and keeps your momentum
 - **Esc** (or the ⚙ button) opens settings: mouse sensitivity, camera
   distance, move speed and wind volume, saved in localStorage
 - Follow the golden pillar and the round minimap to each delivery.
   Every leg is timed and graded S / A / B / C.
-- Movement is velocity-based (acceleration, coasting, damped turning,
-  slope slide) and the world is solid: cabins, trees, towers and keepers
+- Movement is camera-relative and velocity-based (snappy acceleration,
+  coasting, damped turning, slope slide; the snowmobile steers like a
+  vehicle with a speed-sensitive turn radius, the wing banks toward
+  the view) and the world is solid: cabins, trees, towers and keepers
   collide, and the camera pulls in instead of clipping through walls.
 
 ## Layout

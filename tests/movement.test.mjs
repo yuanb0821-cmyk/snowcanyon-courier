@@ -50,7 +50,7 @@ console.log('turning');
   check('turn starts damped', Math.abs(s.turnVel) < MODES.walk.turn * 0.3,
     'turnVel=' + s.turnVel.toFixed(2));
   for (let i = 0; i < 60; i++) moveCourier(s, left, DT);
-  check('turn reaches full rate', s.turnVel > MODES.walk.turn * 0.9);
+  check('turn reaches full rate', s.turnVel > 2.4); // legacy steering rate
   const h0 = s.heading;
   for (let i = 0; i < 30; i++) moveCourier(s, noInput, DT);
   check('turn eases out after release', Math.abs(s.turnVel) < 0.25 && s.heading > h0);
