@@ -4,7 +4,8 @@
 // (WASD follows the view) and velocity-based with damped turning,
 // solid landmarks collide, mode switches blend
 // through a short transition, and sensitivity / camera / speed / volume
-// are adjustable in the settings panel (Esc).
+// are adjustable in the settings panel (Esc). A procedural WebAudio
+// score (music.js) starts on first interaction and adapts to travel.
 import * as THREE from 'three';
 import { buildTerrain, groundHeight, PLACES } from './terrain.js';
 import { buildLandmarks, animateLandmarks } from './landmarks.js';
@@ -13,6 +14,7 @@ import { buildCourier, moveCourier, MODES, wrapAngle } from './player.js';
 import { buildCollisionIndex, resolveCollisions } from './collision.js';
 import { DeliveryRun } from './quests.js';
 import { showBanner, updateQuest, drawMinimap } from './hud.js';
+import { MusicEngine } from './music.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -69,14 +71,27 @@ let stridePhase = 0;
 
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = 'snowcanyon-settings-v1';
-const DEFAULT_SETTINGS = { sensitivity: 1, camDist: 34, moveSpeed: 1, volume: 0.7 };
+const DEFAULT_SETTINGS = {
+  sensitivity: 1, camDist: 34, moveSpeed: 1, volume: 0.7,
+  musicVolume: 0.6, musicMuted: false,
+};
 const settings = { ...DEFAULT_SETTINGS };
 try {
   const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
   for (const k of Object.keys(DEFAULT_SETTINGS)) {
-    if (typeof saved[k] === 'number' && Number.isFinite(saved[k])) settings[k] = saved[k];
+    if (typeof DEFAULT_SETTINGS[k] === 'boolean') {
+      if (typeof saved[k] === 'boolean') settings[k] = saved[k];
+    } else if (typeof saved[k] === 'number' && Number.isFinite(saved[k])) {
+      settings[k] = saved[k];
+    }
   }
 } catch { /* private mode etc: defaults are fine */ }
+let music = null; // created on first interaction (browser audio policy)
+function applyMusicSettings() {
+  if (!music) return;
+  music.setVolume(settings.musicVolume);
+  music.setMuted(settings.musicMuted);
+}
 camDist = camDistTarget = settings.camDist;
 
 const settingsEl = document.getElementById('settings');
@@ -85,12 +100,15 @@ const sliders = {
   camDist: [document.getElementById('setCam'), document.getElementById('oCam'), v => Math.round(v) + ' m'],
   moveSpeed: [document.getElementById('setSpeed'), document.getElementById('oSpeed'), v => v.toFixed(2) + '×'],
   volume: [document.getElementById('setVol'), document.getElementById('oVol'), v => Math.round(v * 100) + '%'],
+  musicVolume: [document.getElementById('setMusic'), document.getElementById('oMusic'), v => Math.round(v * 100) + '%'],
 };
+const musicMuteEl = document.getElementById('setMusicMute');
 function refreshSettingsUI() {
   for (const [key, [el, out, fmt]] of Object.entries(sliders)) {
     el.value = settings[key];
     out.textContent = fmt(settings[key]);
   }
+  musicMuteEl.checked = settings.musicMuted;
 }
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
@@ -101,7 +119,17 @@ for (const [key, [el, out, fmt]] of Object.entries(sliders)) {
     out.textContent = fmt(settings[key]);
     saveSettings();
     if (key === 'volume') applyVolume();
+    if (key === 'musicVolume') applyMusicSettings();
   });
+}
+musicMuteEl.addEventListener('change', () => {
+  settings.musicMuted = musicMuteEl.checked;
+  saveSettings(); applyMusicSettings();
+});
+function toggleMusicMute() {
+  settings.musicMuted = !settings.musicMuted;
+  saveSettings(); refreshSettingsUI(); applyMusicSettings();
+  showModeToast(settings.musicMuted ? '音乐已静音 Music off (M)' : '音乐开启 Music on (M)');
 }
 let settingsOpen = false;
 function toggleSettings(open) {
@@ -112,17 +140,27 @@ function toggleSettings(open) {
     for (const k of Object.keys(input)) input[k] = false; // no stuck keys
   }
 }
-document.getElementById('gearBtn').addEventListener('click', () => toggleSettings());
+document.getElementById('gearBtn').addEventListener('click', () => {
+  ensureAudio(); // a click is a user gesture: music may start here
+  toggleSettings();
+});
 document.getElementById('setClose').addEventListener('click', () => toggleSettings(false));
 document.getElementById('setReset').addEventListener('click', () => {
   Object.assign(settings, DEFAULT_SETTINGS);
-  refreshSettingsUI(); saveSettings(); applyVolume();
+  refreshSettingsUI(); saveSettings(); applyVolume(); applyMusicSettings();
 });
 refreshSettingsUI();
 
-// ---------------------------------------------------------------- wind audio
-// Generated wind (filtered noise), louder with speed; volume in settings.
+// ---------------------------------------------------------------- audio
+// Generated wind (filtered noise), louder with speed; plus the
+// procedural background score. Both start on first user interaction.
 let audioCtx = null, windGain = null, windFilter = null;
+function desiredMood() {
+  if (run.finished || run.targetKey === 'lighthouse') return 'aurora';
+  if (state.mode === 'glide') return 'glide';
+  if (state.mode === 'snowmobile') return 'ride';
+  return 'walk';
+}
 function ensureAudio() {
   if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
   try {
@@ -144,7 +182,11 @@ function ensureAudio() {
     windGain.gain.value = 0;
     src.connect(windFilter).connect(windGain).connect(audioCtx.destination);
     src.start();
-  } catch { audioCtx = null; }
+    music = new MusicEngine(audioCtx);
+    applyMusicSettings();
+    music.setMood(desiredMood());
+    music.start();
+  } catch { audioCtx = null; music = null; }
 }
 function applyVolume() { /* per-frame gain below reads settings.volume */ }
 
@@ -176,6 +218,7 @@ function setMode(mode, instant = false) {
   transition = instant ? null : { from, to: mode, t: 0, dur: 0.65 };
   if (instant) applyVehicleBlend(mode, mode, 1);
   if (!shot) showModeToast(MODES[mode].label);
+  if (music && !instant) { music.playSfx('switch'); music.setMood(desiredMood()); }
 }
 // Vehicle unfold/fold: sled rises into place, wing spreads from folded.
 function applyVehicleBlend(from, to, k) {
@@ -200,6 +243,7 @@ function markStarted() {
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'escape' || k === 'tab') { e.preventDefault(); toggleSettings(); return; }
+  if (k === 'm') { ensureAudio(); toggleMusicMute(); return; }
   if (settingsOpen) return;
   markStarted();
   if (k === 'w' || k === 'arrowup') input.forward = true;
@@ -333,7 +377,7 @@ function applyPose(pose) {
 const smooth = t => t * t * (3 - 2 * t);
 
 const clock = new THREE.Clock();
-let elapsed = 0, mapTimer = 0;
+let elapsed = 0, mapTimer = 0, lastBumpAt = -10;
 
 function frame() {
   requestAnimationFrame(frame);
@@ -342,7 +386,11 @@ function frame() {
   if (started && !shot && !settingsOpen) {
     moveCourier(state, input, dt, settings.moveSpeed, camYaw);
     // Solid world: slide out of cabins, trees, towers, keepers.
-    resolveCollisions(state.pos, state.pos.y, MODES[state.mode].radius, collisionIndex);
+    const pushes = resolveCollisions(state.pos, state.pos.y, MODES[state.mode].radius, collisionIndex);
+    if (pushes > 0 && music && Math.abs(state.speed) > 9 && elapsed - lastBumpAt > 0.45) {
+      lastBumpAt = elapsed;
+      music.playSfx('bump');
+    }
     // Collision may have pushed her into a slope; never sink under terrain.
     const g = groundHeight(state.pos.x, state.pos.z);
     if (state.mode !== 'glide' && state.pos.y < g) state.pos.y = g;
@@ -411,8 +459,15 @@ function frame() {
   // Quest progress and the golden guide pillar.
   if (started && !shot) {
     const event = run.update(state.pos, elapsed);
-    if (event) showBanner(event, run.finished ? run.scoreLine() : run.prompt());
+    if (event) {
+      showBanner(event, run.finished ? run.scoreLine() : run.prompt());
+      if (music) {
+        music.playSfx(run.finished ? 'finish'
+          : event.startsWith('Collected') ? 'pickup' : 'deliver');
+      }
+    }
   }
+  if (music) music.setMood(desiredMood()); // eases layers between moods
   const target = run.target;
   world.pillar.position.set(target.x, groundHeight(target.x, target.z), target.z);
   world.pillar.rotation.y = elapsed * 0.8;
@@ -481,6 +536,8 @@ window.__game = {
   get transition() { return transition; },
   get camYaw() { return camYaw; },
   get camDist() { return camDist; },
+  get music() { return music; },
+  toggleMusicMute, desiredMood,
   colliders: world.colliders, collisionIndex,
   groundHeight, PLACES,
   start() { markStarted(); },

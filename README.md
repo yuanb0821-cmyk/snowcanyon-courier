@@ -24,7 +24,15 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - **1** walk · **2** snowmobile · **3** glide — switching blends pose,
   vehicle and camera over ~0.65s and keeps your momentum
 - **Esc** (or the ⚙ button) opens settings: mouse sensitivity, camera
-  distance, move speed and wind volume, saved in localStorage
+  distance, move speed, music volume/mute and wind volume, saved in
+  localStorage. **M** toggles the music
+- **Background music** is a fully procedural WebAudio score (no audio
+  files): an original D-major dusk theme — piano-like melody, plucked
+  arpeggios, string pads, soft bass and brush percussion across four
+  8-bar sections. It starts on your first click/keypress, thins out
+  with bells while gliding, grooves harder on the snowmobile, and
+  turns dreamy on the lighthouse leg; pickup / delivery / switch /
+  bump sound effects are synthesized in the same key
 - Follow the golden pillar and the round minimap to each delivery.
   Every leg is timed and graded S / A / B / C.
 - Movement is camera-relative and velocity-based (snappy acceleration,
@@ -41,6 +49,7 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/player.js` — courier, snowmobile, glider and smooth movement
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
 - `tests/` — headless movement / world-collision / settings checks (`node --experimental-loader ./tests/three-loader.mjs tests/movement.test.mjs`)
+- `game/src/music.js` — procedural background score + sound effects (WebAudio)
 - `game/src/quests.js` — the five-leg delivery route and grading
 - `game/src/hud.js` — quest card, banner, minimap
 - `game/src/main.js` — scene assembly, input, camera, game loop

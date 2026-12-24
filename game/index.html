@@ -64,6 +64,7 @@
   #settings label{display:flex;justify-content:space-between;font-size:13px;margin:12px 0 4px}
   #settings label output{color:#ffd98a;min-width:44px;text-align:right}
   #settings input[type=range]{width:100%;accent-color:#ffb45e;cursor:pointer}
+  #settings input[type=checkbox]{width:18px;height:18px;accent-color:#ffb45e;cursor:pointer}
   #settings .row{display:flex;gap:10px;margin-top:16px}
   #settings button{flex:1;background:rgba(255,217,138,.16);color:#ffe9b8;
     border:1px solid rgba(255,230,190,.4);border-radius:8px;padding:7px 0;
@@ -96,7 +97,7 @@
   <div id="mode">On foot</div>
   <div><b>W A S D</b> move with the view 跟随视角 · <b>Mouse drag</b> look · <b>Shift</b> hurry</div>
   <div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Space</b> jump / climb</div>
-  <div><b>Esc</b> settings 设置 · sensitivity / camera / speed / volume</div>
+  <div><b>Esc</b> settings 设置 · <b>M</b> music on/off 音乐开关</div>
   <div id="score"></div>
 </div>
 <div class="panel" id="mapWrap">
@@ -115,6 +116,9 @@
   <input type="range" id="setCam" min="16" max="70" step="1">
   <label>移动速度 Move speed <output id="oSpeed"></output></label>
   <input type="range" id="setSpeed" min="0.6" max="1.6" step="0.05">
+  <label>音乐音量 Music volume <output id="oMusic"></output></label>
+  <input type="range" id="setMusic" min="0" max="1" step="0.05">
+  <label>音乐静音 Music mute (M) <input type="checkbox" id="setMusicMute"></label>
   <label>风声音量 Wind volume <output id="oVol"></output></label>
   <input type="range" id="setVol" min="0" max="1" step="0.05">
   <div class="row">
