@@ -1,5 +1,11 @@
 # Snowcanyon Courier · 雪峡信使
 
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/yuanb0821-cmyk/snowcanyon-courier/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/yuanb0821-cmyk/snowcanyon-courier/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
+Entered in [Make the best open world game](https://make.fun/bounty/best-open-world-game-20261224-0000) on make.fun.
+
 An open-world dusk delivery game. You are the canyon post courier: carry
 letters and parcels between Ember Village, Mirror Ice Lake, Veil Falls,
 the Cable Station and the Aurora Lighthouse, on foot, by snowmobile and
