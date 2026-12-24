@@ -1,8 +1,8 @@
-// The courier: a red-coated post carrier who walks, rides a snowmobile
-// and glides on a striped wing, switching with the 1 / 2 / 3 keys.
-// Modelled with a belted coat, fur-trimmed hat, fluttering scarf, mail
-// satchel, a detailed sled (seat, handlebars, track, skis, headlamp cone)
-// and a curved two-panel wing with struts.
+// The courier: an articulated red-coated post carrier with a real face
+// (eyes, brows, goggles pushed up on an ushanka), a fluttering scarf,
+// mail satchel and a hip lantern. She walks with a stride, sits and
+// grips the bars on the snowmobile, and hangs prone under the wing.
+// Joints are returned so main.js can pose her per travel mode.
 import * as THREE from 'three';
 import { groundHeight } from './terrain.js';
 import { softDiscTexture } from './sky.js';
@@ -13,270 +13,443 @@ export const MODES = {
   glide:      { label: 'Gliding · 滑翔翼',      speed: 40, turn: 1.35 },
 };
 
-function wingTexture() {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
-  const ctx = cv.getContext('2d');
-  const stripes = ['#c23b2e', '#e85d3d', '#ff8a4a', '#ffb347', '#fff1d6'];
-  stripes.forEach((col, i) => {
-    ctx.fillStyle = col;
-    ctx.fillRect((i / stripes.length) * 512, 0, 512 / stripes.length + 1, 256);
-  });
-  ctx.fillStyle = 'rgba(255,241,214,0.9)';
-  ctx.fillRect(0, 104, 512, 48); // pale centre band along the chord
-  ctx.strokeStyle = 'rgba(90,40,20,0.35)';
-  ctx.lineWidth = 3;
-  for (let i = 0; i <= 8; i++) {
-    ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, 256); ctx.stroke();
+const std = (color, roughness = 0.85, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+const basic = (color) => new THREE.MeshBasicMaterial({ color });
+
+function mesh(geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+const capsule = (r, len, mat, x, y, z) =>
+  mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat, x, y, z);
+const ball = (r, mat, x, y, z) =>
+  mesh(new THREE.SphereGeometry(r, 20, 16), mat, x, y, z);
+const box = (w, h, d, mat, x, y, z) =>
+  mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+
+// Shared palette.
+export const PAL = {
+  skin: std(0xf4c79c, 0.58),
+  skinShade: std(0xe2a878, 0.65),
+  hair: std(0x4a2c18, 0.95),
+  fur: std(0xf8eeda, 1.0),
+  leather: std(0x4a3120, 0.88),
+  boot: std(0x33241a, 0.82),
+  navy: std(0x2c4470, 0.9),
+  gold: basic(0xffd98a),
+  cream: basic(0xfff6dd),
+  dark: basic(0x201a24),
+};
+
+// A face that reads at mid distance: eyes with highlights, brows, nose,
+// smiling mouth, blush. Head group origin at head centre, +z is forward.
+export function buildFace(skinMat, opts = {}) {
+  const g = new THREE.Group();
+  const head = ball(0.5, skinMat, 0, 0, 0);
+  head.scale.set(0.94, 1.04, 0.98);
+  g.add(head);
+  // Jaw / chin softness.
+  const chin = ball(0.34, skinMat, 0, -0.3, 0.1);
+  chin.scale.set(0.9, 0.8, 0.9); g.add(chin);
+  for (const s of [-1, 1]) {
+    const ear = ball(0.13, skinMat, 0.47 * s, -0.02, 0);
+    ear.scale.set(0.45, 0.8, 0.65); g.add(ear);
+    // Eye: white, iris, pupil, catchlight.
+    const white = ball(0.105, basic(0xffffff), 0.185 * s, 0.06, 0.44);
+    white.scale.set(1, 1.25, 0.55); white.castShadow = false; g.add(white);
+    const iris = ball(0.062, basic(opts.eyeColor || 0x3a5a8c), 0.185 * s, 0.06, 0.5);
+    iris.scale.set(1, 1.2, 0.5); iris.castShadow = false; g.add(iris);
+    const pupil = ball(0.032, PAL.dark, 0.185 * s, 0.06, 0.535);
+    pupil.scale.set(1, 1.2, 0.5); pupil.castShadow = false; g.add(pupil);
+    const glint = ball(0.02, basic(0xffffff), 0.165 * s, 0.11, 0.555);
+    glint.castShadow = false; g.add(glint);
+    // Brow.
+    const brow = box(0.2, 0.045, 0.05, PAL.hair, 0.19 * s, 0.24, 0.47);
+    brow.rotation.z = -0.14 * s; brow.castShadow = false; g.add(brow);
+    // Blush.
+    const cheek = ball(0.11, basic(0xf0a184), 0.31 * s, -0.14, 0.39);
+    cheek.scale.set(1.15, 0.7, 0.4); cheek.castShadow = false; g.add(cheek);
   }
+  const nose = ball(0.09, PAL.skinShade, 0, -0.08, 0.5);
+  nose.scale.set(0.85, 1.05, 0.8); g.add(nose);
+  // Smile: a flattened torus arc.
+  const mouth = mesh(new THREE.TorusGeometry(0.13, 0.032, 8, 18, Math.PI * 0.85),
+    std(0xa8524a, 0.6), 0, -0.2, 0.45);
+  mouth.rotation.z = Math.PI + Math.PI * 0.075;
+  mouth.rotation.x = -0.25;
+  mouth.castShadow = false;
+  g.add(mouth);
+  if (opts.beard) {
+    const beard = ball(0.42, std(opts.beard, 1), 0, -0.34, 0.14);
+    beard.scale.set(1.0, 0.95, 0.9); g.add(beard);
+    const moustache = capsule(0.07, 0.22, std(opts.beard, 1), 0, -0.22, 0.47);
+    moustache.rotation.z = Math.PI / 2; g.add(moustache);
+  }
+  return g;
+}
+
+// Articulated arm: shoulder group -> upper arm -> elbow group -> forearm
+// + mitten with thumb. Segment lengths suit a ~4.3-unit figure.
+export function buildArm(coatMat, mittenMat, side) {
+  const shoulder = new THREE.Group();
+  const pad = ball(0.27, coatMat, 0, 0.02, 0);
+  pad.scale.set(1, 0.9, 1); shoulder.add(pad);
+  const upper = capsule(0.185, 0.52, coatMat, 0, -0.38, 0);
+  shoulder.add(upper);
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.78;
+  shoulder.add(elbow);
+  const fore = capsule(0.16, 0.46, coatMat, 0, -0.32, 0);
+  elbow.add(fore);
+  const cuff = mesh(new THREE.TorusGeometry(0.185, 0.085, 8, 16), PAL.fur, 0, -0.62, 0);
+  cuff.rotation.x = Math.PI / 2; elbow.add(cuff);
+  const mitten = ball(0.21, mittenMat, 0, -0.85, 0.02);
+  mitten.scale.set(0.92, 1.12, 1.0); elbow.add(mitten);
+  const thumb = ball(0.09, mittenMat, -0.16 * side, -0.78, 0.1);
+  elbow.add(thumb);
+  return { shoulder, elbow };
+}
+
+// Articulated leg: hip group -> thigh -> knee group -> shin + boot.
+export function buildLeg(pantsMat, side) {
+  const hip = new THREE.Group();
+  const thigh = capsule(0.225, 0.55, pantsMat, 0, -0.42, 0);
+  hip.add(thigh);
+  const knee = new THREE.Group();
+  knee.position.y = -0.88;
+  hip.add(knee);
+  const shin = capsule(0.185, 0.5, pantsMat, 0, -0.38, 0);
+  knee.add(shin);
+  const bootTrim = mesh(new THREE.TorusGeometry(0.21, 0.085, 8, 16), PAL.fur, 0, -0.72, 0);
+  bootTrim.rotation.x = Math.PI / 2; knee.add(bootTrim);
+  const boot = box(0.34, 0.3, 0.78, PAL.boot, 0, -0.95, 0.16);
+  knee.add(boot);
+  const toe = ball(0.19, PAL.boot, 0, -0.98, 0.52);
+  toe.scale.set(0.9, 0.72, 1); knee.add(toe);
+  const sole = box(0.38, 0.1, 0.92, std(0x1e150f, 0.95), 0, -1.12, 0.18);
+  knee.add(sole);
+  return { hip, knee };
+}
+
+function wingTexture() {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+  const ctx = cv.getContext('2d');
+  const stripes = ['#a82c20', '#c23b2e', '#e85d3d', '#ff8a4a', '#ffb347', '#ffd98a', '#fff1d6'];
+  stripes.forEach((col, i) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, col); grad.addColorStop(1, '#8c2a20');
+    ctx.fillStyle = grad;
+    ctx.fillRect((i / stripes.length) * 1024, 0, 1024 / stripes.length + 1, 512);
+  });
+  // Panel seams + a pale chevron near the leading edge.
+  ctx.strokeStyle = 'rgba(80,32,18,0.4)'; ctx.lineWidth = 4;
+  for (let i = 0; i <= 14; i++) {
+    ctx.beginPath(); ctx.moveTo(i * 73, 0); ctx.lineTo(i * 73, 512); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,241,214,0.92)';
+  ctx.beginPath();
+  ctx.moveTo(0, 150); ctx.lineTo(512, 60); ctx.lineTo(1024, 150);
+  ctx.lineTo(1024, 215); ctx.lineTo(512, 125); ctx.lineTo(0, 215);
+  ctx.closePath(); ctx.fill();
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
-// Curved wing panel: a shaped plane swept back with camber.
 function wingPanel(side, mat) {
-  const geo = new THREE.PlaneGeometry(6.0, 2.7, 12, 4);
+  const geo = new THREE.PlaneGeometry(7.6, 3.1, 16, 6);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);           // -2.7..2.7 along span
-    const y = pos.getY(i);           // chord
-    const t = (x + 3.0) / 6.0;       // 0 root .. 1 tip (before mirroring)
-    pos.setZ(i, Math.sin((y / 2.7 + 0.5) * Math.PI) * 0.4 - t * t * 0.55);
-    pos.setY(i, y * (1 - t * 0.38) - t * t * 1.15); // taper + sweep back
+    const x = pos.getX(i), y = pos.getY(i);
+    const t = (x + 3.8) / 7.6;
+    pos.setZ(i, Math.sin((y / 3.1 + 0.5) * Math.PI) * 0.5 - t * t * 0.7);
+    pos.setY(i, y * (1 - t * 0.42) - t * t * 1.5);
   }
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.rotation.x = -Math.PI / 2;      // lay the panel flat, chord fore-aft
-  mesh.castShadow = true;
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = -Math.PI / 2;
+  m.castShadow = true;
   const holder = new THREE.Group();
-  holder.add(mesh);
-  holder.rotation.z = side * 0.13;     // dihedral
-  holder.position.x = side * 3.02;
+  holder.add(m);
+  holder.rotation.z = side * 0.14;
+  holder.position.x = side * 3.82;
   if (side < 0) holder.scale.x = -1;
   return holder;
 }
 
 export function buildCourier(scene) {
   const g = new THREE.Group();
-  const coat = new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.78 });
-  const coatDk = new THREE.MeshStandardMaterial({ color: 0x9e2c22, roughness: 0.85 });
-  const fur = new THREE.MeshStandardMaterial({ color: 0xf6ead8, roughness: 1 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xf2c49b, roughness: 0.62 });
-  const navy = new THREE.MeshStandardMaterial({ color: 0x2e4a7a, roughness: 0.9 });
+  const body = new THREE.Group(); // posed per mode; sled/wing stay level
+  g.add(body);
+  const coat = std(0xc23b2e, 0.74);
+  const coatDk = std(0x9e2c22, 0.82);
+  const pants = std(0x2c3550, 0.9);
 
-  // Belted coat with a flared skirt and fur hem.
-  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.55, 18), coat);
-  skirt.position.y = 0.92; skirt.castShadow = true; g.add(skirt);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.14, 8, 22), fur);
-  hem.position.y = 0.22; hem.rotation.x = Math.PI / 2; g.add(hem);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.64, 1.05, 6, 16), coat);
-  body.position.y = 2.0; body.castShadow = true; g.add(body);
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.13, 8, 20),
-    new THREE.MeshStandardMaterial({ color: 0x4a3120, roughness: 0.9 }));
-  belt.position.y = 1.68; belt.rotation.x = Math.PI / 2; g.add(belt);
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.1),
-    new THREE.MeshBasicMaterial({ color: 0xffd98a }));
-  buckle.position.set(0, 1.68, 0.66); g.add(buckle);
-  // Coat buttons.
-  for (let i = 0; i < 3; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-    b.position.set(0, 2.45 - i * 0.34, 0.64 - i * 0.03);
-    g.add(b);
-  }
-
-  // Head, hair, fur-trimmed hat with ear flaps and pom.
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 22, 18), skin);
-  head.position.y = 3.12; head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 22, 14, 0, Math.PI * 2, 0, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.95 }));
-  hair.position.set(0, 3.16, -0.05); g.add(hair);
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xf2a18a }));
-    cheek.position.set(0.3 * side, 3.02, 0.4); cheek.scale.z = 0.4; g.add(cheek);
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.5), navy);
-    flap.position.set(0.5 * side, 3.08, 0); g.add(flap);
-  }
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.52, 18), navy);
-  hat.position.y = 3.58; hat.castShadow = true; g.add(hat);
-  const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.13, 8, 22), fur);
-  hatTrim.position.y = 3.36; hatTrim.rotation.x = Math.PI / 2; g.add(hatTrim);
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10), fur);
-  pom.position.y = 3.95; g.add(pom);
-
-  // Scarf with a fluttering tail.
-  const scarfMat = new THREE.MeshStandardMaterial({ color: 0xffd98a, roughness: 0.9 });
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.19, 8, 22), scarfMat);
-  scarf.position.y = 2.72; scarf.rotation.x = Math.PI / 2; g.add(scarf);
-  const scarfTail = new THREE.Group();
-  const tailCloth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.25, 0.09), scarfMat);
-  tailCloth.position.y = -0.6; scarfTail.add(tailCloth);
+  // Coat: flared skirt with fur hem, torso, chest panel, collar.
+  const skirt = mesh(new THREE.CylinderGeometry(0.58, 1.02, 1.35, 22, 1, true), coat, 0, 1.55, 0);
+  skirt.material = coat; body.add(skirt);
+  const skirtIn = mesh(new THREE.CylinderGeometry(0.56, 0.98, 1.3, 22, 1, true),
+    std(0x7e241b, 0.9, { side: THREE.BackSide }), 0, 1.55, 0);
+  body.add(skirtIn);
+  const hem = mesh(new THREE.TorusGeometry(1.0, 0.15, 10, 26), PAL.fur, 0, 0.9, 0);
+  hem.rotation.x = Math.PI / 2; body.add(hem);
+  const torso = capsule(0.62, 0.95, coat, 0, 2.55, 0);
+  torso.scale.set(1.08, 1, 0.88); body.add(torso);
+  const chest = ball(0.58, coat, 0, 2.95, 0.08);
+  chest.scale.set(1.12, 0.92, 0.9); body.add(chest);
+  const placket = box(0.16, 1.15, 0.1, coatDk, 0, 2.72, 0.56);
+  body.add(placket);
   for (let i = 0; i < 4; i++) {
-    const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.05), scarfMat);
-    fringe.position.set(-0.14 + i * 0.09, -1.35, 0);
-    scarfTail.add(fringe);
+    const b = ball(0.075, PAL.gold, 0, 3.18 - i * 0.3, 0.62 - i * 0.015);
+    b.castShadow = false; body.add(b);
   }
-  scarfTail.position.set(0.28, 2.66, -0.5);
-  scarfTail.rotation.x = 0.4;
-  g.add(scarfTail);
-
-  // Mail satchel with flap, strap and a glowing letter poking out.
-  const satchel = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.48),
-    new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.88 }));
-  satchel.position.set(0, 1.72, -0.74); satchel.castShadow = true; g.add(satchel);
-  const flap = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.42, 0.54), coatDk);
-  flap.position.set(0, 2.08, -0.74); g.add(flap);
-  const letter = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.52, 0.06),
-    new THREE.MeshBasicMaterial({ color: 0xfff6dd }));
-  letter.position.set(-0.12, 2.34, -0.78); letter.rotation.z = 0.16; g.add(letter);
-  const stamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.07), redStampMat());
-  stamp.position.set(0.08, 2.44, -0.78); stamp.rotation.z = 0.16; g.add(stamp);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.09, 6, 24),
-    new THREE.MeshStandardMaterial({ color: 0x4a3120, roughness: 0.9 }));
-  strap.position.y = 2.25; strap.rotation.set(0.5, 0.35, 0.9); strap.scale.set(1, 1.25, 1);
-  g.add(strap);
-
-  // Arms with mittens, legs with boots.
-  const legs = [], arms = [];
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.75, 4, 10),
-      new THREE.MeshStandardMaterial({ color: 0x2c3550, roughness: 0.9 }));
-    thigh.position.y = -0.45; thigh.castShadow = true; leg.add(thigh);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.72),
-      new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.85 }));
-    boot.position.set(0, -0.98, 0.14); leg.add(boot);
-    const bootTrim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.09, 6, 14), fur);
-    bootTrim.position.y = -0.82; bootTrim.rotation.x = Math.PI / 2; leg.add(bootTrim);
-    leg.position.set(0.3 * side, 1.05, 0);
-    g.add(leg); legs.push(leg);
-    const arm = new THREE.Group();
-    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.8, 4, 10), coat);
-    sleeve.position.y = -0.45; sleeve.castShadow = true; arm.add(sleeve);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.09, 6, 14), fur);
-    cuff.position.y = -0.88; cuff.rotation.x = Math.PI / 2; arm.add(cuff);
-    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), navy);
-    mitten.position.y = -1.08; arm.add(mitten);
-    arm.position.set(0.74 * side, 2.42, 0);
-    arm.rotation.z = 0.32 * side;
-    g.add(arm); arms.push(arm);
+  const collar = mesh(new THREE.TorusGeometry(0.44, 0.2, 10, 22), PAL.fur, 0, 3.42, 0);
+  collar.rotation.x = Math.PI / 2 - 0.18; body.add(collar);
+  const belt = mesh(new THREE.TorusGeometry(0.64, 0.13, 10, 24), PAL.leather, 0, 2.18, 0);
+  belt.rotation.x = Math.PI / 2; belt.scale.set(1.05, 0.9, 1); body.add(belt);
+  const buckle = box(0.36, 0.28, 0.1, PAL.gold, 0, 2.18, 0.6);
+  body.add(buckle);
+  // Fur-trimmed pockets.
+  for (const s of [-1, 1]) {
+    const pocket = box(0.42, 0.4, 0.12, coatDk, 0.42 * s, 1.78, 0.52);
+    pocket.rotation.y = -0.35 * s; body.add(pocket);
+    const trim = box(0.44, 0.1, 0.14, PAL.fur, 0.42 * s, 1.99, 0.53);
+    trim.rotation.y = -0.35 * s; body.add(trim);
   }
 
-  // ---- Snowmobile: sculpted body, seat, bars, track, skis, lamp cone. ----
+  // Head with face, hair, ushanka and goggles pushed up.
+  const headG = new THREE.Group();
+  headG.position.y = 3.95;
+  body.add(headG);
+  headG.add(buildFace(PAL.skin, { eyeColor: 0x2e4a7a }));
+  const hairBack = ball(0.52, PAL.hair, 0, 0.08, -0.14);
+  hairBack.scale.set(0.96, 1.05, 0.95); headG.add(hairBack);
+  // Re-add face features in front of hair mass: fringe strands instead.
+  for (let i = -2; i <= 2; i++) {
+    const strand = capsule(0.075, 0.22, PAL.hair, i * 0.17, 0.38, 0.42);
+    strand.rotation.x = 0.35; strand.rotation.z = i * 0.12;
+    headG.add(strand);
+  }
+  for (const s of [-1, 1]) {
+    const braid = capsule(0.11, 0.55, PAL.hair, 0.5 * s, -0.45, -0.05);
+    braid.rotation.z = 0.1 * s; headG.add(braid);
+    const tie = ball(0.09, basic(0xffd98a), 0.53 * s, -0.82, -0.05);
+    headG.add(tie);
+  }
+  const hatCrown = mesh(new THREE.CylinderGeometry(0.5, 0.58, 0.55, 20), PAL.navy, 0, 0.52, -0.02);
+  headG.add(hatCrown);
+  const hatTop = ball(0.5, PAL.navy, 0, 0.78, -0.02);
+  hatTop.scale.set(1, 0.45, 1); headG.add(hatTop);
+  const hatBand = mesh(new THREE.TorusGeometry(0.57, 0.16, 10, 24), PAL.fur, 0, 0.3, -0.02);
+  hatBand.rotation.x = Math.PI / 2; headG.add(hatBand);
+  for (const s of [-1, 1]) {
+    const flap = box(0.16, 0.66, 0.56, PAL.navy, 0.54 * s, -0.05, 0);
+    headG.add(flap);
+    const flapFur = box(0.1, 0.6, 0.5, PAL.fur, 0.6 * s, -0.05, 0);
+    headG.add(flapFur);
+  }
+  const pom = ball(0.2, PAL.fur, 0, 1.02, -0.02);
+  headG.add(pom);
+  // Goggles resting on the hat band: strap + amber lenses.
+  const strap = mesh(new THREE.TorusGeometry(0.6, 0.06, 8, 24), PAL.leather, 0, 0.44, -0.02);
+  strap.rotation.x = Math.PI / 2 - 0.22; headG.add(strap);
+  for (const s of [-1, 1]) {
+    const rim = mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 18), PAL.leather, 0.22 * s, 0.52, 0.52);
+    rim.rotation.x = -0.35; headG.add(rim);
+    const lens = ball(0.15, std(0xffa64d, 0.18, { metalness: 0.35, emissive: 0x5a2c08 }),
+      0.22 * s, 0.52, 0.52);
+    lens.scale.set(1, 1, 0.45); lens.rotation.x = -0.35; headG.add(lens);
+  }
+
+  // Scarf: double wrap, knot, two-segment fluttering tail.
+  const scarfMat = std(0xffd98a, 0.92);
+  const wrap1 = mesh(new THREE.TorusGeometry(0.46, 0.2, 10, 24), scarfMat, 0, 3.52, 0.02);
+  wrap1.rotation.x = Math.PI / 2; body.add(wrap1);
+  const wrap2 = mesh(new THREE.TorusGeometry(0.42, 0.16, 10, 24), std(0xf2c264, 0.92), 0, 3.66, 0.02);
+  wrap2.rotation.x = Math.PI / 2; body.add(wrap2);
+  const knot = ball(0.2, scarfMat, 0.34, 3.5, 0.38);
+  body.add(knot);
+  const scarfTail = new THREE.Group();
+  scarfTail.position.set(0.3, 3.52, -0.42);
+  const tailA = box(0.4, 0.95, 0.1, scarfMat, 0, -0.45, 0);
+  scarfTail.add(tailA);
+  const tailB = new THREE.Group();
+  tailB.position.y = -0.92;
+  tailB.add(box(0.38, 0.8, 0.09, std(0xf2c264, 0.92), 0, -0.38, 0));
+  for (let i = 0; i < 5; i++) {
+    tailB.add(box(0.055, 0.32, 0.045, scarfMat, -0.16 + i * 0.08, -0.92, 0));
+  }
+  scarfTail.add(tailB);
+  body.add(scarfTail);
+
+  // Mail satchel on the left hip, diagonal strap, letters poking out.
+  const satchel = new THREE.Group();
+  satchel.position.set(-0.82, 1.95, 0.18);
+  satchel.rotation.z = 0.08;
+  satchel.add(box(0.95, 0.85, 0.42, std(0x7a5230, 0.88), 0, 0, 0));
+  satchel.add(box(1.0, 0.4, 0.47, coatDk, 0, 0.36, 0));
+  const clasp = ball(0.09, PAL.gold, 0, 0.18, 0.26); satchel.add(clasp);
+  const letter = box(0.66, 0.5, 0.05, PAL.cream, -0.1, 0.62, -0.05);
+  letter.rotation.z = 0.18; satchel.add(letter);
+  const stamp = box(0.18, 0.22, 0.06, basic(0xc23b2e), 0.08, 0.72, -0.05);
+  stamp.rotation.z = 0.18; satchel.add(stamp);
+  const letter2 = box(0.55, 0.42, 0.05, PAL.cream, 0.22, 0.56, 0.08);
+  letter2.rotation.z = -0.24; satchel.add(letter2);
+  body.add(satchel);
+  const diagStrap = box(0.17, 2.5, 0.07, PAL.leather, -0.08, 2.85, 0.52);
+  diagStrap.rotation.z = 0.62; body.add(diagStrap);
+  // Parcel backpack.
+  const pack = box(0.95, 1.05, 0.55, std(0xb98a56, 0.9), 0, 2.8, -0.72);
+  body.add(pack);
+  body.add(box(0.98, 0.14, 0.58, coatDk, 0, 2.8, -0.72));
+  body.add(box(0.14, 1.08, 0.58, coatDk, 0, 2.8, -0.72));
+  const packLabel = box(0.5, 0.34, 0.04, PAL.cream, 0, 2.95, -1.02);
+  body.add(packLabel);
+
+  // Hip lantern with warm glow (right side, swings as she moves).
+  const lantern = new THREE.Group();
+  lantern.position.set(0.95, 2.0, 0.34);
+  lantern.add(box(0.34, 0.08, 0.34, PAL.leather, 0, 0.26, 0));
+  lantern.add(box(0.38, 0.08, 0.38, PAL.leather, 0, -0.3, 0));
+  const lampGlass = mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.44, 10),
+    basic(0xffc46b), 0, -0.02, 0);
+  lampGlass.castShadow = false; lantern.add(lampGlass);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    lantern.add(box(0.05, 0.56, 0.05, PAL.leather, Math.cos(a) * 0.19, -0.02, Math.sin(a) * 0.19));
+  }
+  const handle = mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 14, Math.PI), PAL.leather, 0, 0.3, 0);
+  lantern.add(handle);
+  const lampHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softDiscTexture('rgba(255,200,110,0.85)', 'rgba(255,200,110,0)'),
+    transparent: true, opacity: 0.75, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  lampHalo.scale.setScalar(2.4); lantern.add(lampHalo);
+  const lampLight = new THREE.PointLight(0xffbe6e, 26, 30, 1.9);
+  lantern.add(lampLight);
+  body.add(lantern);
+
+  // Arms and legs (articulated).
+  const arms = [], legs = [];
+  for (const s of [-1, 1]) {
+    const arm = buildArm(coat, PAL.navy, s);
+    arm.shoulder.position.set(0.72 * s, 3.18, 0);
+    arm.shoulder.rotation.z = 0.16 * s;
+    body.add(arm.shoulder); arms.push(arm);
+    const leg = buildLeg(pants, s);
+    leg.hip.position.set(0.3 * s, 1.95, 0);
+    body.add(leg.hip); legs.push(leg);
+  }
+
+  // ---- Snowmobile ----
   const sled = new THREE.Group();
-  const sledRed = new THREE.MeshStandardMaterial({
-    color: 0xd94f30, roughness: 0.38, metalness: 0.3,
-  });
-  const sledDark = new THREE.MeshStandardMaterial({ color: 0x22242e, roughness: 0.6 });
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.72, 3.9), sledRed);
-  hull.position.y = 0.78; hull.castShadow = true; sled.add(hull);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.82, 1.7, 4), sledRed);
-  nose.position.set(0, 0.82, 2.6); nose.rotation.x = Math.PI / 2;
-  nose.rotation.y = Math.PI / 4; nose.scale.y = 1; nose.castShadow = true; sled.add(nose);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 2.6),
-    new THREE.MeshBasicMaterial({ color: 0xffe9b8 }));
-  stripe.position.set(0, 1.02, 0.7); sled.add(stripe);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 2.0),
-    new THREE.MeshStandardMaterial({ color: 0x2c2f3a, roughness: 0.85 }));
-  seat.position.set(0, 1.32, -0.75); seat.castShadow = true; sled.add(seat);
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 0.9), sledDark);
-  rack.position.set(0, 1.18, -2.05); sled.add(rack);
-  const mailBox = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.8, 0.8),
-    new THREE.MeshStandardMaterial({ color: 0xb98a56, roughness: 0.9 }));
-  mailBox.position.set(0, 1.66, -2.05); mailBox.castShadow = true; sled.add(mailBox);
-  const shield = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.05),
-    new THREE.MeshStandardMaterial({
-      color: 0xbfe6ff, transparent: true, opacity: 0.5,
-      roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide,
-    }));
-  shield.position.set(0, 1.78, 1.5); shield.rotation.x = -0.45; sled.add(shield);
-  // Handlebars with grips.
-  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.95, 8), sledDark);
-  column.position.set(0, 1.55, 1.15); column.rotation.x = 0.35; sled.add(column);
-  const bars = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), sledDark);
-  bars.rotation.z = Math.PI / 2; bars.position.set(0, 1.98, 0.98); sled.add(bars);
-  for (const side of [-1, 1]) {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.42, 8), sledDark);
-    grip.rotation.z = Math.PI / 2; grip.position.set(0.72 * side, 1.98, 0.98); sled.add(grip);
+  const sledRed = std(0xd94f30, 0.34, { metalness: 0.32 });
+  const sledDark = std(0x22242e, 0.6);
+  const hull = box(1.55, 0.72, 3.9, sledRed, 0, 0.78, 0);
+  sled.add(hull);
+  const cowl = ball(0.85, sledRed, 0, 1.0, 1.55);
+  cowl.scale.set(0.92, 0.72, 1.5); sled.add(cowl);
+  const nose = mesh(new THREE.ConeGeometry(0.8, 1.8, 4), sledRed, 0, 0.82, 2.65);
+  nose.rotation.x = Math.PI / 2; nose.rotation.y = Math.PI / 4; sled.add(nose);
+  sled.add(box(1.6, 0.18, 2.4, basic(0xffe9b8), 0, 1.06, 0.55));
+  const seat = box(1.05, 0.42, 2.1, std(0x2c2f3a, 0.85), 0, 1.34, -0.8);
+  sled.add(seat);
+  const seatBack = box(1.05, 0.85, 0.3, std(0x2c2f3a, 0.85), 0, 1.75, -1.85);
+  seatBack.rotation.x = -0.16; sled.add(seatBack);
+  sled.add(box(1.3, 0.14, 0.9, sledDark, 0, 1.2, -2.35));
+  const mailBox = box(1.05, 0.8, 0.8, std(0xb98a56, 0.9), 0, 1.68, -2.35);
+  sled.add(mailBox);
+  sled.add(box(1.08, 0.13, 0.83, coatDk, 0, 1.68, -2.35));
+  const shield = mesh(new THREE.PlaneGeometry(1.5, 1.15),
+    std(0xbfe6ff, 0.14, { transparent: true, opacity: 0.45, metalness: 0.2, side: THREE.DoubleSide }),
+    0, 1.95, 1.55);
+  shield.rotation.x = -0.48; sled.add(shield);
+  const column = mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.0, 8), sledDark, 0, 1.65, 1.18);
+  column.rotation.x = 0.35; sled.add(column);
+  const bars = mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 8), sledDark, 0, 2.1, 1.0);
+  bars.rotation.z = Math.PI / 2; sled.add(bars);
+  for (const s of [-1, 1]) {
+    const grip = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.46, 8), sledDark, 0.78 * s, 2.1, 1.0);
+    grip.rotation.z = Math.PI / 2; sled.add(grip);
+    const mirror = ball(0.14, sledDark, 0.72 * s, 2.45, 1.05);
+    mirror.scale.set(1.2, 0.8, 0.4); sled.add(mirror);
+    const stalk = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 6), sledDark, 0.7 * s, 2.28, 1.02);
+    stalk.rotation.z = -0.3 * s; sled.add(stalk);
+    const ski = box(0.28, 0.1, 2.4, sledDark, 0.7 * s, 0.16, 1.8);
+    sled.add(ski);
+    const tip = box(0.28, 0.1, 0.75, sledRed, 0.7 * s, 0.36, 3.15);
+    tip.rotation.x = -0.65; sled.add(tip);
+    const strut = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 8), sledDark, 0.64 * s, 0.58, 1.85);
+    strut.rotation.z = s * 0.25; sled.add(strut);
+    const board = box(0.5, 0.09, 1.7, sledDark, 0.82 * s, 0.52, -0.35);
+    sled.add(board);
   }
-  // Track with tread bars and rear flap.
-  const track = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 2.3), sledDark);
-  track.position.set(0, 0.42, -1.15); sled.add(track);
+  sled.add(box(0.95, 0.62, 2.3, sledDark, 0, 0.42, -1.15));
   for (let i = 0; i < 7; i++) {
-    const tread = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.14, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x3a3e52, roughness: 0.7 }));
-    tread.position.set(0, 0.16, -2.05 + i * 0.32);
-    sled.add(tread);
+    sled.add(box(1.02, 0.14, 0.2, std(0x3a3e52, 0.7), 0, 0.16, -2.05 + i * 0.32));
   }
-  const flapRear = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 0.12), sledDark);
-  flapRear.position.set(0, 0.62, -2.42); flapRear.rotation.x = 0.25; sled.add(flapRear);
-  // Skis with upturned tips and struts.
-  for (const side of [-1, 1]) {
-    const ski = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 2.3), sledDark);
-    ski.position.set(0.68 * side, 0.16, 1.75); ski.castShadow = true; sled.add(ski);
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.7), sledRed);
-    tip.position.set(0.68 * side, 0.34, 3.05); tip.rotation.x = -0.65; sled.add(tip);
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.85, 8), sledDark);
-    strut.position.set(0.62 * side, 0.55, 1.8); strut.rotation.z = side * 0.25; sled.add(strut);
-  }
-  // Headlamp: bulb, halo, light pool and volumetric-ish cone.
-  const lampDot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10),
-    new THREE.MeshBasicMaterial({ color: 0xfff2c0 }));
-  lampDot.position.set(0, 1.05, 3.05); sled.add(lampDot);
+  const flapRear = box(1.1, 0.75, 0.12, sledDark, 0, 0.62, -2.45);
+  flapRear.rotation.x = 0.25; sled.add(flapRear);
+  const exhaust = mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.7, 8),
+    std(0x8a8f9e, 0.4, { metalness: 0.7 }), 0.55, 0.72, -2.3);
+  exhaust.rotation.x = Math.PI / 2 - 0.2; sled.add(exhaust);
+  const lampDot = ball(0.21, basic(0xfff2c0), 0, 1.08, 3.1);
+  lampDot.castShadow = false; sled.add(lampDot);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
     map: softDiscTexture('rgba(255,226,160,0.9)', 'rgba(255,226,160,0)'),
     transparent: true, opacity: 0.85, depthWrite: false,
     blending: THREE.AdditiveBlending,
   }));
-  halo.scale.setScalar(2.6); halo.position.copy(lampDot.position); sled.add(halo);
-  const headlamp = new THREE.PointLight(0xffe2a8, 380, 78, 1.8);
-  headlamp.position.set(0, 1.2, 3.4); sled.add(headlamp);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, 17, 20, 1, true),
+  halo.scale.setScalar(2.8); halo.position.copy(lampDot.position); sled.add(halo);
+  const headlamp = new THREE.PointLight(0xffe2a8, 260, 80, 1.8);
+  headlamp.position.set(0, 1.25, 3.5); sled.add(headlamp);
+  const cone = mesh(new THREE.ConeGeometry(3.6, 18, 20, 1, true),
     new THREE.MeshBasicMaterial({
-      color: 0xffe2a8, transparent: true, opacity: 0.10,
+      color: 0xffe2a8, transparent: true, opacity: 0.055,
       depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    }));
+    }), 0, 0.85, 11.8);
   cone.rotation.x = -Math.PI / 2 - 0.06;
-  cone.position.set(0, 0.85, 11.2);
-  cone.renderOrder = 4;
+  cone.renderOrder = 4; cone.castShadow = false;
   sled.add(cone);
   sled.visible = false; g.add(sled);
 
-  // ---- Glider wing: curved striped panels, keel and struts. ----
+  // ---- Glider wing with hang frame and control bar ----
   const wing = new THREE.Group();
-  const wingMat = new THREE.MeshStandardMaterial({
-    map: wingTexture(), roughness: 0.55, side: THREE.DoubleSide,
-    emissive: 0x2a1006,
+  const wingMat = std(0xffffff, 0.55, {
+    map: wingTexture(), side: THREE.DoubleSide, emissive: 0x7a3418, emissiveIntensity: 0.55,
   });
   wing.add(wingPanel(1, wingMat), wingPanel(-1, wingMat));
-  const keel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 8),
-    new THREE.MeshStandardMaterial({ color: 0x4a3120, roughness: 0.85 }));
-  keel.rotation.x = Math.PI / 2; keel.position.set(0, -0.12, -0.35); wing.add(keel);
-  const strutMat = new THREE.MeshStandardMaterial({
-    color: 0x33364a, roughness: 0.45, metalness: 0.55,
-  });
-  for (const side of [-1, 1]) {
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6), strutMat);
-    strut.position.set(1.15 * side, -0.75, -0.2);
-    strut.rotation.z = side * 1.05;
-    wing.add(strut);
-    const tipLight = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8),
-      new THREE.MeshBasicMaterial({ color: side > 0 ? 0xff5a4a : 0x4aff8a }));
-    tipLight.position.set(5.95 * side, 0.72, -1.6);
-    wing.add(tipLight);
+  const keel = mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.0, 8), PAL.leather, 0, -0.14, -0.4);
+  keel.rotation.x = Math.PI / 2; wing.add(keel);
+  const strutMat = std(0x33364a, 0.45, { metalness: 0.55 });
+  for (const s of [-1, 1]) {
+    const strut = mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.9, 6), strutMat, 1.35 * s, -0.85, -0.2);
+    strut.rotation.z = s * 1.02; wing.add(strut);
+    const downTube = mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.3, 6), strutMat, 1.05 * s, -1.25, 0.55);
+    downTube.rotation.z = s * 0.42; downTube.rotation.x = 0.18; wing.add(downTube);
+    const tipLight = ball(0.14, basic(s > 0 ? 0xff5a4a : 0x4aff8a), 7.35 * s, 0.85, -2.0);
+    tipLight.castShadow = false; wing.add(tipLight);
   }
-  wing.position.y = 4.35; wing.visible = false; g.add(wing);
+  const controlBar = mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.7, 8), strutMat, 0, -2.25, 0.78);
+  controlBar.rotation.z = Math.PI / 2; wing.add(controlBar);
+  for (const s of [-1, 1]) {
+    const grip = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8), PAL.leather, 1.05 * s, -2.25, 0.78);
+    grip.rotation.z = Math.PI / 2; wing.add(grip);
+    // Hang straps from wing centre down to the harness.
+    const strapM = mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.0, 6), PAL.leather, 0.3 * s, -1.1, 0.1);
+    strapM.rotation.z = s * 0.16; wing.add(strapM);
+  }
+  wing.position.y = 5.6; wing.visible = false; g.add(wing);
 
   scene.add(g);
-  return { group: g, legs, arms, scarfTail, sled, wing };
+  return { group: g, body, head: headG, legs, arms, scarfTail, tailB, lantern, sled, wing };
 }
 
-function redStampMat() {
-  return new THREE.MeshBasicMaterial({ color: 0xc23b2e });
-}
-
-// Advance the courier one frame. Returns the new state for the HUD.
 export function moveCourier(state, input, dt) {
   const mode = MODES[state.mode];
   if (input.left) state.heading += mode.turn * dt;
@@ -284,7 +457,7 @@ export function moveCourier(state, input, dt) {
   const throttle = (input.forward ? 1 : 0) - (input.back ? 0.45 : 0);
   const target = throttle * mode.speed * (input.hurry ? 1.55 : 1);
   state.speed += (target - state.speed) * Math.min(1, dt * (state.mode === 'glide' ? 0.9 : 2.4));
-  if (state.mode === 'glide' && state.speed < 16) state.speed = 16; // wing keeps flying
+  if (state.mode === 'glide' && state.speed < 16) state.speed = 16;
   const vx = Math.sin(state.heading) * state.speed;
   const vz = Math.cos(state.heading) * state.speed;
   state.pos.x = THREE.MathUtils.clamp(state.pos.x + vx * dt, -430, 430);

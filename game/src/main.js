@@ -16,10 +16,10 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.22;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 3200);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 3200);
 
 // Dusk lighting: low warm sun raking across the snow, cool sky fill from
 // the zenith, warm bounce off the snowfields, faint violet ambient.
@@ -117,10 +117,14 @@ if (shot) {
   started = true;
   document.getElementById('help').style.display = 'none';
   const poses = {
-    glide:      { pos: [-14, 122, 72],    heading: 2.8,  mode: 'glide',      yaw: 0.42,  pitch: 0.24, dist: 33 },
-    village:    { pos: [116, 0, 252],     heading: 0.65, mode: 'walk',       yaw: -0.58, pitch: 0.26, dist: 34 },
-    lake:       { pos: [-136, 0, 100],    heading: -2.2, mode: 'snowmobile', yaw: 1.28,  pitch: 0.19, dist: 29 },
-    lighthouse: { pos: [-196, 98, -238],  heading: -2.35, mode: 'glide',     yaw: 0.82,  pitch: 0.13, dist: 52 },
+    // Cover: courier gliding toward Ember Village, cabins + dusk behind her.
+    glide:      { pos: [92, 72, 148],    heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.55, pitch: 0.12, dist: 22 },
+    // Village: courier strides toward the keeper, cabin fronts + lights behind.
+    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.78,                  pitch: 0.12, dist: 15 },
+    // Lake: side-on speed shot past the keeper and sign.
+    lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 1.15, pitch: 0.1,  dist: 16 },
+    // Lighthouse: profile glide, tower + beam in the background.
+    lighthouse: { pos: [-192, 102, -228], heading: -2.42, mode: 'glide',    yaw: 1.02,                  pitch: 0.08, dist: 24 },
   };
   const p = poses[shot] || poses.glide;
   state.pos.set(p.pos[0], p.pos[1] || groundHeight(p.pos[0], p.pos[2]), p.pos[2]);
@@ -139,25 +143,64 @@ function frame() {
   elapsed += dt;
   if (started && !shot) moveCourier(state, input, dt);
 
-  // Courier body language: leg swing, scarf flutter, glide banking.
+  // Courier body language: articulated stride, seated grip, prone hang.
   courier.group.position.copy(state.pos);
   courier.group.rotation.y = state.heading;
   const stride = Math.min(Math.abs(state.speed) / 14, 1.6);
-  const swing = Math.sin(elapsed * 9) * 0.65 * stride;
-  courier.legs[0].rotation.x = state.mode === 'walk' ? swing : -0.85;
-  courier.legs[1].rotation.x = state.mode === 'walk' ? -swing : -0.85;
-  courier.arms[0].rotation.x = state.mode === 'walk' ? -swing * 0.8
-    : state.mode === 'snowmobile' ? -0.95 : -0.25;
-  courier.arms[1].rotation.x = state.mode === 'walk' ? swing * 0.8
-    : state.mode === 'snowmobile' ? -0.95 : -0.25;
-  courier.scarfTail.rotation.x = 0.4 + Math.sin(elapsed * 6) * 0.18 + Math.abs(state.speed) * 0.014;
-  courier.scarfTail.rotation.z = Math.sin(elapsed * 4.3) * 0.14;
+  const swing = Math.sin(elapsed * 9) * 0.72 * stride;
+  const [armL, armR] = courier.arms;
+  const [legL, legR] = courier.legs;
+  if (state.mode === 'walk') {
+    courier.body.position.set(0, Math.abs(Math.sin(elapsed * 9)) * 0.13 * stride, 0);
+    courier.body.rotation.set(0.1 * stride, 0, Math.sin(elapsed * 9) * 0.035 * stride);
+    legL.hip.rotation.x = swing;
+    legR.hip.rotation.x = -swing;
+    legL.knee.rotation.x = Math.max(0, -Math.cos(elapsed * 9)) * 0.95 * stride + 0.06;
+    legR.knee.rotation.x = Math.max(0, Math.cos(elapsed * 9)) * 0.95 * stride + 0.06;
+    armL.shoulder.rotation.set(-swing * 0.85, 0, -0.16);
+    armR.shoulder.rotation.set(swing * 0.85, 0, 0.16);
+    armL.elbow.rotation.x = -0.45 - Math.max(0, swing) * 0.5;
+    armR.elbow.rotation.x = -0.45 - Math.max(0, -swing) * 0.5;
+    courier.head.rotation.set(0, Math.sin(elapsed * 0.7) * 0.14, 0);
+  } else if (state.mode === 'snowmobile') {
+    // Seated: hips dropped to the saddle, knees bent to the boards,
+    // both hands on the grips, torso leaning into the wind.
+    courier.body.position.set(0, -0.52, -0.55);
+    courier.body.rotation.set(0.34 + Math.sin(elapsed * 13) * 0.012, 0,
+      (input.left ? 0.14 : input.right ? -0.14 : 0));
+    legL.hip.rotation.x = legR.hip.rotation.x = -1.42;
+    legL.hip.rotation.z = -0.34; legR.hip.rotation.z = 0.34;
+    legL.knee.rotation.x = legR.knee.rotation.x = 1.62;
+    armL.shoulder.rotation.set(-1.02, 0, -0.42);
+    armR.shoulder.rotation.set(-1.02, 0, 0.42);
+    armL.elbow.rotation.x = armR.elbow.rotation.x = -0.38;
+    courier.head.rotation.set(-0.22, (input.left ? 0.3 : input.right ? -0.3 : 0), 0);
+  } else {
+    // Prone hang under the wing: body pitched forward, arms up to the
+    // control bar, legs trailing with a gentle scissor.
+    courier.body.position.set(0, 1.55, -0.4);
+    courier.body.rotation.set(1.08, 0, 0);
+    legL.hip.rotation.x = 0.16 + Math.sin(elapsed * 2.1) * 0.09;
+    legR.hip.rotation.x = 0.16 - Math.sin(elapsed * 2.1) * 0.09;
+    legL.hip.rotation.z = -0.06; legR.hip.rotation.z = 0.06;
+    legL.knee.rotation.x = 0.34 + Math.sin(elapsed * 2.1 + 1) * 0.12;
+    legR.knee.rotation.x = 0.34 - Math.sin(elapsed * 2.1 + 1) * 0.12;
+    armL.shoulder.rotation.set(-2.35, 0, -0.5);
+    armR.shoulder.rotation.set(-2.35, 0, 0.5);
+    armL.elbow.rotation.x = armR.elbow.rotation.x = -0.3;
+    courier.head.rotation.set(-0.85, Math.sin(elapsed * 0.5) * 0.18, 0);
+  }
+  if (state.mode === 'walk') { legL.hip.rotation.z = legR.hip.rotation.z = 0; }
+  courier.scarfTail.rotation.x = 0.35 + Math.sin(elapsed * 6) * 0.2 + Math.abs(state.speed) * 0.02;
+  courier.scarfTail.rotation.z = Math.sin(elapsed * 4.3) * 0.16;
+  courier.tailB.rotation.x = Math.sin(elapsed * 7.3) * 0.35 + Math.abs(state.speed) * 0.012;
+  courier.lantern.rotation.x = Math.sin(elapsed * 5.1) * (0.1 + stride * 0.14);
+  courier.lantern.rotation.z = Math.cos(elapsed * 4.2) * 0.1;
   courier.wing.rotation.z = Math.sin(elapsed * 1.7) * 0.045;
   courier.wing.rotation.x = Math.sin(elapsed * 2.3) * 0.03;
   courier.group.rotation.z = state.mode === 'glide'
     ? THREE.MathUtils.lerp(courier.group.rotation.z, (input.left ? 0.4 : input.right ? -0.4 : 0.08), dt * 3)
     : 0;
-  courier.group.position.y += state.mode === 'walk' ? Math.abs(Math.sin(elapsed * 9)) * 0.14 * stride : 0;
 
   // World life: lighthouse beam, gondolas, waterfall shimmer, waving keepers.
   world.beamPivot.rotation.y = elapsed * 0.55;
@@ -168,7 +211,14 @@ function frame() {
     g.position.y -= 1.2;
   });
   for (const keeper of Object.values(world.keepers)) {
-    keeper.userData.waveArm.rotation.z = -2.25 + Math.sin(elapsed * 5) * 0.45;
+    keeper.userData.waveArm.rotation.z = -2.5 + Math.sin(elapsed * 5) * 0.28;
+    if (keeper.userData.waveElbow) {
+      keeper.userData.waveElbow.rotation.z = -0.35 + Math.sin(elapsed * 5 + 0.7) * 0.55;
+    }
+    if (keeper.userData.head) {
+      keeper.userData.head.rotation.y = Math.sin(elapsed * 0.8 + keeper.position.x) * 0.22;
+      keeper.userData.head.rotation.z = Math.sin(elapsed * 2.6) * 0.05;
+    }
     keeper.position.y = groundHeight(keeper.position.x, keeper.position.z)
       + Math.abs(Math.sin(elapsed * 2.6)) * 0.16;
   }
