@@ -14,16 +14,16 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.1;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 3200);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 3200);
 
 // Dusk lighting: low warm sun raking across the snow, cool sky fill from
 // the zenith, warm bounce off the snowfields, faint violet ambient.
-const sun = new THREE.DirectionalLight(0xffa668, 3.1);
+const sun = new THREE.DirectionalLight(0xff9a58, 2.75);
 sun.position.set(-420, 190, -620);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -34,10 +34,10 @@ sun.shadow.camera.far = 1800;
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 1.4;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0x7e96e8, 0xffd9b0, 0.95));
-scene.add(new THREE.AmbientLight(0x554a7a, 0.42));
+scene.add(new THREE.HemisphereLight(0x6d84d8, 0x9a7a86, 0.78));
+scene.add(new THREE.AmbientLight(0x443e78, 0.26));
 // Aurora-green rim light from the north so silhouettes separate at dusk.
-const auroraLight = new THREE.DirectionalLight(0x3fe8b0, 0.35);
+const auroraLight = new THREE.DirectionalLight(0x3fe8b0, 0.3);
 auroraLight.position.set(-120, 420, -700);
 scene.add(auroraLight);
 
@@ -118,9 +118,9 @@ if (shot) {
   document.getElementById('help').style.display = 'none';
   const poses = {
     // Cover: courier gliding toward Ember Village, cabins + dusk behind her.
-    glide:      { pos: [92, 72, 148],    heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.55, pitch: 0.12, dist: 22 },
+    glide:      { pos: [104, 64, 158],   heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.42, pitch: 0.1, dist: 17 },
     // Village: courier strides toward the keeper, cabin fronts + lights behind.
-    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.78,                  pitch: 0.12, dist: 15 },
+    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.78,                  pitch: 0.12, dist: 14 },
     // Lake: side-on speed shot past the keeper and sign.
     lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 1.15, pitch: 0.1,  dist: 16 },
     // Lighthouse: profile glide, tower + beam in the background.

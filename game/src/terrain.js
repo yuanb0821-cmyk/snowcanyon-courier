@@ -62,17 +62,17 @@ function fbm(x, z) {
 }
 
 export function buildTerrain(scene) {
-  const seg = 240;
+  const seg = 300;
   const geo = new THREE.PlaneGeometry(WORLD, WORLD, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const snowHi  = new THREE.Color(0xfff6ec); // sun-kissed crest snow
-  const snow    = new THREE.Color(0xe9e6fb);
-  const snowLow = new THREE.Color(0xaebfe8); // blue shadow snow in the dips
-  const rock    = new THREE.Color(0x565a72);
-  const rockDk  = new THREE.Color(0x3c405a);
-  const scrub   = new THREE.Color(0x5d6b66); // dark alpine scrub under thin snow
+  const snowHi  = new THREE.Color(0xf8ead2); // sun-kissed crest snow
+  const snow    = new THREE.Color(0xc9d2f0);
+  const snowLow = new THREE.Color(0x8798c8); // blue shadow snow in the dips
+  const rock    = new THREE.Color(0x3e4258);
+  const rockDk  = new THREE.Color(0x272b40);
+  const scrub   = new THREE.Color(0x33473f); // dark alpine scrub under thin snow
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -203,14 +203,14 @@ function buildRiver(scene) {
 function buildDistantPeaks(scene) {
   // Snow plain skirt filling the gap between the playfield and the peaks.
   const skirt = new THREE.Mesh(new THREE.CircleGeometry(1550, 48),
-    new THREE.MeshBasicMaterial({ color: 0x8489ba, fog: true }));
+    new THREE.MeshBasicMaterial({ color: 0x5d6396, fog: true }));
   skirt.rotation.x = -Math.PI / 2;
   skirt.position.y = -16;
   scene.add(skirt);
 
   const rings = [
-    { radius: 1040, height: 185, color: 0x777bb0, snow: 0xe2dcf4, seed: 1.7 },
-    { radius: 1340, height: 300, color: 0x565a8c, snow: 0xc6c9e6, seed: 4.9 },
+    { radius: 1040, height: 210, color: 0x585d90, snow: 0xa8add2, seed: 1.7 },
+    { radius: 1340, height: 340, color: 0x454a76, snow: 0x8b91bc, seed: 4.9 },
   ];
   for (const ring of rings) {
     const count = 180;
@@ -230,8 +230,8 @@ function buildDistantPeaks(scene) {
       const h = ridgeH(a);
       const r = ring.radius + Math.sin(a * 11 + ring.seed) * 55;
       const rows = [
-        { y: h, rr: r, mix: 0.88 },
-        { y: h * 0.52, rr: r + 26, mix: 0.34 },
+        { y: h, rr: r, mix: 0.62 },
+        { y: h * 0.52, rr: r + 26, mix: 0.16 },
         { y: -170, rr: r + 90, mix: -0.18 },
       ];
       for (const row of rows) {

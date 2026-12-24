@@ -10,13 +10,13 @@ import { softDiscTexture } from './sky.js';
 import { buildFace, buildArm, buildLeg, PAL } from './player.js';
 
 const darkWood = new THREE.MeshStandardMaterial({ color: 0x4a3120, roughness: 0.95 });
-const roofSnow = new THREE.MeshStandardMaterial({ color: 0xf7f3ff, roughness: 0.88 });
+const roofSnow = new THREE.MeshStandardMaterial({ color: 0xf1ead9, roughness: 0.88 });
 const roofWood = new THREE.MeshStandardMaterial({ color: 0x5d3d28, roughness: 0.92 });
 const stone = new THREE.MeshStandardMaterial({ color: 0x6a6e82, roughness: 0.95, flatShading: true });
 const windowGlow = new THREE.MeshBasicMaterial({ color: 0xffc46b });
 const windowWarm = new THREE.MeshBasicMaterial({ color: 0xffa64d });
 const redPaint = new THREE.MeshStandardMaterial({ color: 0xb23a30, roughness: 0.68 });
-const whitePaint = new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.72 });
+const whitePaint = new THREE.MeshStandardMaterial({ color: 0xeae3d3, roughness: 0.72 });
 
 // Procedural log-wall texture: horizontal logs with chinking and grain.
 function logWallTexture() {
@@ -154,7 +154,7 @@ function cabin(x, z, ry, scale = 1, rand = Math.random) {
   g.add(box(3.4, 0.35, 1.6, stone, 0, 0.55, 5.2)); // step
   const lampDot = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), windowGlow);
   lampDot.position.set(1.7, 3.5, 4.45); g.add(lampDot);
-  const lamp = new THREE.PointLight(0xffb45e, 82, 48, 1.9);
+  const lamp = new THREE.PointLight(0xffb45e, 34, 48, 1.9);
   lamp.position.set(0, 4.2, 7.5); g.add(lamp);
   // Warm light pool spilling onto the snow in front.
   const pool = new THREE.Mesh(new THREE.CircleGeometry(8.5, 24),
@@ -832,8 +832,8 @@ export function buildLandmarks(scene) {
   });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   const s = new THREE.Vector3(), p = new THREE.Vector3();
-  const pineA = new THREE.Color(0x1f4d3e), pineB = new THREE.Color(0x3d7d5c);
-  const pineC = new THREE.Color(0x24586a), pineD = new THREE.Color(0x2e6b4a);
+  const pineA = new THREE.Color(0x123527), pineB = new THREE.Color(0x1f5c40);
+  const pineC = new THREE.Color(0x173f4c), pineD = new THREE.Color(0x1c4d34);
   const tc = new THREE.Color();
   let placed = 0, guard = 0;
   while (placed < treeCount && guard++ < 60000) {
@@ -941,20 +941,20 @@ export function buildLandmarks(scene) {
       }`,
   });
   const pillarGroup = new THREE.Group();
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 5.4, 165, 24, 1, true), pillarMat);
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 2.1, 165, 24, 1, true), pillarMat);
   pillar.position.y = 82;
   pillar.renderOrder = 4;
   pillarGroup.add(pillar);
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 165, 12, 1, true),
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.6, 165, 12, 1, true),
     new THREE.MeshBasicMaterial({
-      color: 0xffe9a8, transparent: true, opacity: 0.09,
+      color: 0xffe9a8, transparent: true, opacity: 0.07,
       depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     }));
   core.position.y = 82; core.renderOrder = 4;
   pillarGroup.add(core);
   const rings = [];
   for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.22, 8, 36),
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.14, 8, 36),
       new THREE.MeshBasicMaterial({
         color: 0xffd24a, transparent: true, opacity: 0.5,
         depthWrite: false, blending: THREE.AdditiveBlending,
@@ -964,7 +964,7 @@ export function buildLandmarks(scene) {
     ring.userData.phase = i / 3;
     pillarGroup.add(ring); rings.push(ring);
   }
-  const halo = new THREE.Mesh(new THREE.CircleGeometry(11, 32),
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(7, 32),
     new THREE.MeshBasicMaterial({
       map: softDiscTexture('rgba(255,205,100,0.65)', 'rgba(255,205,100,0)'),
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

@@ -34,15 +34,15 @@ export function buildSky(scene) {
         void main(){
           vec3 dir = normalize(vP);
           float h = dir.y;
-          vec3 zen = vec3(0.055, 0.085, 0.26);
-          vec3 up  = vec3(0.20, 0.18, 0.44);
-          vec3 mid = vec3(0.48, 0.32, 0.58);
-          vec3 hor = vec3(0.98, 0.55, 0.32);
-          vec3 low = vec3(0.72, 0.42, 0.42);
+          vec3 zen = vec3(0.016, 0.03, 0.13);
+          vec3 up  = vec3(0.09, 0.10, 0.34);
+          vec3 mid = vec3(0.34, 0.20, 0.50);
+          vec3 hor = vec3(1.05, 0.44, 0.18);
+          vec3 low = vec3(0.42, 0.24, 0.34);
           vec3 c = mix(low, hor, smoothstep(-0.16, 0.015, h));
-          c = mix(c, mid, smoothstep(0.015, 0.20, h));
-          c = mix(c, up,  smoothstep(0.20, 0.48, h));
-          c = mix(c, zen, smoothstep(0.48, 0.85, h));
+          c = mix(c, mid, smoothstep(0.012, 0.13, h));
+          c = mix(c, up,  smoothstep(0.13, 0.38, h));
+          c = mix(c, zen, smoothstep(0.38, 0.75, h));
           vec3 sunDir = normalize(vec3(-0.52, 0.055, -0.85));
           float s = max(dot(dir, sunDir), 0.0);
           c += vec3(1.0, 0.48, 0.20) * pow(s, 7.0) * 0.42;    // wide halo
@@ -50,11 +50,18 @@ export function buildSky(scene) {
           c += vec3(1.0, 0.78, 0.52) * smoothstep(0.9993, 0.99975, s) * 1.6; // disc
           float anti = max(dot(dir, normalize(vec3(0.52, 0.10, 0.85))), 0.0);
           c += vec3(0.35, 0.22, 0.38) * pow(anti, 5.0) * 0.22; // earth shadow tint
+          // Stratified dusk cloud bands + dither against colour banding.
+          float strata = sin(h * 90.0 + sin(atan(dir.z, dir.x) * 3.0) * 2.4);
+          float bandAmt = smoothstep(0.02, 0.10, h) * smoothstep(0.42, 0.16, h);
+          c *= 1.0 - bandAmt * smoothstep(0.35, 0.95, strata) * 0.07;
+          c += vec3(0.9, 0.45, 0.25) * bandAmt * smoothstep(0.75, 1.0, -strata) * 0.05;
+          float dith = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          c += (dith - 0.5) * 0.012;
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
   scene.add(dome);
-  scene.fog = new THREE.Fog(0x9a7fae, 300, 1400);
+  scene.fog = new THREE.Fog(0x6e5f9e, 170, 1080);
 
   const rand = seededRandom(777);
   const disc = softDiscTexture();

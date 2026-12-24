@@ -32,10 +32,10 @@ const box = (w, h, d, mat, x, y, z) =>
 
 // Shared palette.
 export const PAL = {
-  skin: std(0xf4c79c, 0.58),
+  skin: std(0xe8b088, 0.6),
   skinShade: std(0xe2a878, 0.65),
   hair: std(0x4a2c18, 0.95),
-  fur: std(0xf8eeda, 1.0),
+  fur: std(0xe6d7bc, 1.0),
   leather: std(0x4a3120, 0.88),
   boot: std(0x33241a, 0.82),
   navy: std(0x2c4470, 0.9),
@@ -137,7 +137,7 @@ export function buildLeg(pantsMat, side) {
 function wingTexture() {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
   const ctx = cv.getContext('2d');
-  const stripes = ['#a82c20', '#c23b2e', '#e85d3d', '#ff8a4a', '#ffb347', '#ffd98a', '#fff1d6'];
+  const stripes = ['#7e2018', '#93301f', '#b44a28', '#cf7434', '#e09a4e', '#eec27e', '#f4e3c2'];
   stripes.forEach((col, i) => {
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
     grad.addColorStop(0, col); grad.addColorStop(1, '#8c2a20');
@@ -185,17 +185,17 @@ export function buildCourier(scene) {
   const g = new THREE.Group();
   const body = new THREE.Group(); // posed per mode; sled/wing stay level
   g.add(body);
-  const coat = std(0xc23b2e, 0.74);
-  const coatDk = std(0x9e2c22, 0.82);
+  const coat = std(0x8f241c, 0.78);
+  const coatDk = std(0x6d1a14, 0.85);
   const pants = std(0x2c3550, 0.9);
 
   // Coat: flared skirt with fur hem, torso, chest panel, collar.
-  const skirt = mesh(new THREE.CylinderGeometry(0.58, 1.02, 1.35, 22, 1, true), coat, 0, 1.55, 0);
+  const skirt = mesh(new THREE.CylinderGeometry(0.48, 0.58, 1.35, 22, 1, true), coat, 0, 1.55, 0);
   skirt.material = coat; body.add(skirt);
   const skirtIn = mesh(new THREE.CylinderGeometry(0.56, 0.98, 1.3, 22, 1, true),
     std(0x7e241b, 0.9, { side: THREE.BackSide }), 0, 1.55, 0);
   body.add(skirtIn);
-  const hem = mesh(new THREE.TorusGeometry(1.0, 0.15, 10, 26), PAL.fur, 0, 0.9, 0);
+  const hem = mesh(new THREE.TorusGeometry(0.56, 0.1, 10, 26), PAL.fur, 0, 0.9, 0);
   hem.rotation.x = Math.PI / 2; body.add(hem);
   const torso = capsule(0.62, 0.95, coat, 0, 2.55, 0);
   torso.scale.set(1.08, 1, 0.88); body.add(torso);
@@ -330,7 +330,7 @@ export function buildCourier(scene) {
     blending: THREE.AdditiveBlending,
   }));
   lampHalo.scale.setScalar(2.4); lantern.add(lampHalo);
-  const lampLight = new THREE.PointLight(0xffbe6e, 26, 30, 1.9);
+  const lampLight = new THREE.PointLight(0xffbe6e, 12, 30, 1.9);
   lantern.add(lampLight);
   body.add(lantern);
 
@@ -406,7 +406,7 @@ export function buildCourier(scene) {
     blending: THREE.AdditiveBlending,
   }));
   halo.scale.setScalar(2.8); halo.position.copy(lampDot.position); sled.add(halo);
-  const headlamp = new THREE.PointLight(0xffe2a8, 260, 80, 1.8);
+  const headlamp = new THREE.PointLight(0xffe2a8, 130, 80, 1.8);
   headlamp.position.set(0, 1.25, 3.5); sled.add(headlamp);
   const cone = mesh(new THREE.ConeGeometry(3.6, 18, 20, 1, true),
     new THREE.MeshBasicMaterial({
