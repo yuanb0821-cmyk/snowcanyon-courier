@@ -23,14 +23,14 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.17;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 3200);
 
 // Dusk lighting: low warm sun raking across the snow, cool sky fill from
 // the zenith, warm bounce off the snowfields, faint violet ambient.
-const sun = new THREE.DirectionalLight(0xff9a58, 2.75);
+const sun = new THREE.DirectionalLight(0xff8f4d, 3.05);
 sun.position.set(-420, 190, -620);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -41,10 +41,15 @@ sun.shadow.camera.far = 1800;
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 1.4;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0x6d84d8, 0x9a7a86, 0.78));
-scene.add(new THREE.AmbientLight(0x443e78, 0.26));
+scene.add(new THREE.HemisphereLight(0x7d94e8, 0xb08a92, 0.92));
+scene.add(new THREE.AmbientLight(0x4a4484, 0.3));
+// Warm snow-bounce fill from the east so shadow sides keep colour
+// instead of falling to flat violet (keeps the courier readable).
+const bounce = new THREE.DirectionalLight(0xffb287, 0.55);
+bounce.position.set(520, 140, 420);
+scene.add(bounce);
 // Aurora-green rim light from the north so silhouettes separate at dusk.
-const auroraLight = new THREE.DirectionalLight(0x3fe8b0, 0.3);
+const auroraLight = new THREE.DirectionalLight(0x3fe8b0, 0.48);
 auroraLight.position.set(-120, 420, -700);
 scene.add(auroraLight);
 
@@ -299,10 +304,10 @@ if (shot) {
   document.getElementById('help').style.display = 'none';
   document.getElementById('gearBtn').style.display = 'none';
   const poses = {
-    glide:      { pos: [104, 64, 158],   heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.42, pitch: 0.1, dist: 17 },
-    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.78,                  pitch: 0.12, dist: 14 },
-    lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 1.15, pitch: 0.1,  dist: 16 },
-    lighthouse: { pos: [-192, 102, -228], heading: -2.42, mode: 'glide',    yaw: 1.02,                  pitch: 0.08, dist: 24 },
+    glide:      { pos: [104, 64, 158],   heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.55, pitch: 0.04, dist: 15 },
+    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.95,                  pitch: 0.08, dist: 12.5 },
+    lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 0.95, pitch: 0.06, dist: 13.5 },
+    lighthouse: { pos: [-192, 102, -228], heading: -2.42, mode: 'glide',    yaw: 1.02,                  pitch: 0.05, dist: 21 },
   };
   const p = poses[shot] || poses.glide;
   state.pos.set(p.pos[0], p.pos[1] || groundHeight(p.pos[0], p.pos[2]), p.pos[2]);

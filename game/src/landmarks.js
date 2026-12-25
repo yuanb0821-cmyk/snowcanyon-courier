@@ -802,7 +802,7 @@ export function buildLandmarks(scene) {
       void main(){
         float fade = pow(vUv.y, 1.7);
         float core = 0.55 + 0.45 * sin(vUv.x * 6.2831);
-        gl_FragColor = vec4(vec3(1.0, 0.88, 0.58), fade * core * 0.10);
+        gl_FragColor = vec4(vec3(1.0, 0.88, 0.58), fade * core * 0.13);
       }`,
   });
   const beamPivot = new THREE.Group();
@@ -817,7 +817,7 @@ export function buildLandmarks(scene) {
     map: sharedDisc, color: 0xffe2a0, transparent: true, opacity: 0.8,
     depthWrite: false, blending: THREE.AdditiveBlending,
   }));
-  lampHalo.scale.setScalar(17);
+  lampHalo.scale.setScalar(21);
   beamPivot.add(lampHalo);
   beamPivot.position.y = 43.6;
   towerG.add(beamPivot);

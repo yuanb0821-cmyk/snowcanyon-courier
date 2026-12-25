@@ -128,8 +128,8 @@ export function buildTerrain(scene) {
         {
           float drift = scNoise(vWp.xz * 0.16) * 0.6 + scNoise(vWp.xz * 0.55) * 0.4;
           diffuseColor.rgb *= 0.93 + drift * 0.13;
-          float glint = step(0.9965, scHash(floor(vWp.xz * 2.6)));
-          diffuseColor.rgb += glint * vec3(0.55, 0.5, 0.42);
+          float glint = step(0.9948, scHash(floor(vWp.xz * 2.6)));
+          diffuseColor.rgb += glint * vec3(0.7, 0.62, 0.5);
         }`);
   };
   const mesh = new THREE.Mesh(geo, mat);

@@ -37,7 +37,7 @@ export function buildSky(scene) {
           vec3 zen = vec3(0.016, 0.03, 0.13);
           vec3 up  = vec3(0.09, 0.10, 0.34);
           vec3 mid = vec3(0.34, 0.20, 0.50);
-          vec3 hor = vec3(1.05, 0.44, 0.18);
+          vec3 hor = vec3(1.12, 0.47, 0.19);
           vec3 low = vec3(0.42, 0.24, 0.34);
           vec3 c = mix(low, hor, smoothstep(-0.16, 0.015, h));
           c = mix(c, mid, smoothstep(0.012, 0.13, h));
@@ -45,7 +45,7 @@ export function buildSky(scene) {
           c = mix(c, zen, smoothstep(0.38, 0.75, h));
           vec3 sunDir = normalize(vec3(-0.52, 0.055, -0.85));
           float s = max(dot(dir, sunDir), 0.0);
-          c += vec3(1.0, 0.48, 0.20) * pow(s, 7.0) * 0.42;    // wide halo
+          c += vec3(1.0, 0.48, 0.20) * pow(s, 7.0) * 0.52;    // wide halo
           c += vec3(1.0, 0.55, 0.24) * pow(s, 42.0) * 0.85;   // inner glow
           c += vec3(1.0, 0.78, 0.52) * smoothstep(0.9993, 0.99975, s) * 1.6; // disc
           float anti = max(dot(dir, normalize(vec3(0.52, 0.10, 0.85))), 0.0);
@@ -61,7 +61,7 @@ export function buildSky(scene) {
         }`,
     }));
   scene.add(dome);
-  scene.fog = new THREE.Fog(0x6e5f9e, 170, 1080);
+  scene.fog = new THREE.Fog(0x7d679f, 150, 960);
 
   const rand = seededRandom(777);
   const disc = softDiscTexture();
@@ -81,7 +81,7 @@ export function buildSky(scene) {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
   scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({
-    map: disc, size: 3.4, sizeAttenuation: false, vertexColors: true,
+    map: disc, size: 3.8, sizeAttenuation: false, vertexColors: true,
     transparent: true, opacity: 0.9, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending,
   })));
@@ -112,7 +112,7 @@ export function buildSky(scene) {
     const col = new THREE.Color(0x8d7bb8).lerp(new THREE.Color(0xffb287), warmSide * 0.75);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: disc, color: col, transparent: true,
-      opacity: 0.16 + rand() * 0.2, depthWrite: false, fog: false,
+      opacity: 0.2 + rand() * 0.22, depthWrite: false, fog: false,
     }));
     sp.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
     sp.scale.set(420 + rand() * 520, 60 + rand() * 90, 1);
@@ -136,7 +136,7 @@ export function buildSky(scene) {
         uBand: { value: band },
         uColA: { value: auroraCols[band][0] },
         uColB: { value: auroraCols[band][1] },
-        uStrength: { value: 0.5 - band * 0.11 },
+        uStrength: { value: 0.66 - band * 0.13 },
       },
       vertexShader: `varying vec2 vUv; uniform float uTime; uniform float uBand;
         void main(){
