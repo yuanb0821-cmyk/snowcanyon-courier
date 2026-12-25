@@ -33,8 +33,17 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
   with bells while gliding, grooves harder on the snowmobile, and
   turns dreamy on the lighthouse leg; pickup / delivery / switch /
   bump sound effects are synthesized in the same key
-- Follow the golden pillar and the round minimap to each delivery.
-  Every leg is timed and graded S / A / B / C.
+- Follow the golden pillar, the HUD bearing arrow and the dashed
+  minimap route to each delivery. The quest card tracks step, phase
+  (pick up / deliver), distance, a live leg clock with current grade
+  pace and progress dots; keepers hand over and thank you in character,
+  long legs suggest the snowmobile or glider, and finishing the route
+  shows an overall grade with **R** to run it again. Every leg is
+  timed and graded S / A / B / C — slow legs grade lower, never fail.
+- **Five easter eggs** hide off the route (a snowman family, a whale
+  under the ice, the cable-car cat, a lighthouse morse lamp spelling
+  LOVE, an aurora lookout deck). Exploring near one whispers a hint;
+  finding it banners the discovery and fills the HUD egg counter.
 - Movement is camera-relative and velocity-based (snappy acceleration,
   coasting, damped turning, slope slide; the snowmobile steers like a
   vehicle with a speed-sensitive turn radius, the wing banks toward
@@ -50,7 +59,8 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
 - `tests/` — headless movement / world-collision / settings checks (`node --experimental-loader ./tests/three-loader.mjs tests/movement.test.mjs`)
 - `game/src/music.js` — procedural background score + sound effects (WebAudio)
-- `game/src/quests.js` — the five-leg delivery route and grading
+- `game/src/quests.js` — delivery state machine, keeper lines, grading, guidance
+- `game/src/eggs.js` — five hidden easter eggs and the hunt logic
 - `game/src/hud.js` — quest card, banner, minimap
 - `game/src/main.js` — scene assembly, input, camera, game loop
 - `main.ts` — hand-in program writing `dossier.json` via `vendor/makefun-game.ts`

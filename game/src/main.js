@@ -15,6 +15,7 @@ import { buildCollisionIndex, resolveCollisions } from './collision.js';
 import { DeliveryRun } from './quests.js';
 import { showBanner, updateQuest, drawMinimap } from './hud.js';
 import { MusicEngine } from './music.js';
+import { buildEggs, animateEggs, EggHunt } from './eggs.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -59,6 +60,13 @@ const collisionIndex = buildCollisionIndex(world.colliders);
 const sky = buildSky(scene);
 const courier = buildCourier(scene);
 const run = new DeliveryRun();
+const eggs = buildEggs(scene);
+const hunt = new EggHunt();
+// The cable-car cat rides gondola 0 around the line.
+eggs.cat.position.set(1.1, -2.0, 0.6); // on the snowy gondola roof
+eggs.cat.scale.setScalar(1.7);
+eggs.cat.rotation.y = Math.PI / 2;
+world.gondolas[0].add(eggs.cat);
 
 const state = {
   mode: 'walk', heading: -0.7, speed: 0, vy: 0, velX: 0, velZ: 0, turnVel: 0,
@@ -237,6 +245,18 @@ function applyVehicleBlend(from, to, k) {
   courier.wing.position.y = 3.4 + 2.2 * wingK;
 }
 
+// Restart the whole route from the village (R): fresh grades, courier
+// back at the start shelf, banner explains the new evening run.
+function restartRoute() {
+  run.reset();
+  state.pos.set(PLACES.village.x - 26, 0, PLACES.village.z + 34);
+  state.pos.y = groundHeight(state.pos.x, state.pos.z);
+  state.velX = state.velZ = state.speed = 0;
+  setMode('walk');
+  showBanner('新的一趟 · 雪峡邮路重开',
+    '去木屋村取一包灯油 · follow the golden pillar');
+}
+
 // ---------------------------------------------------------------- input
 function markStarted() {
   if (!started) {
@@ -257,6 +277,7 @@ addEventListener('keydown', e => {
   if (k === 'd' || k === 'arrowright') input.right = true;
   if (k === 'shift') input.hurry = true;
   if (k === ' ') { input.jump = true; e.preventDefault(); }
+  if (k === 'r') restartRoute();
   if (k === '1') setMode('walk');
   if (k === '2') setMode('snowmobile');
   if (k === '3') setMode('glide');
@@ -445,7 +466,10 @@ function frame() {
     g.position.lerpVectors(world.cableBase, world.cableTop, tt);
     g.position.y -= 1.2;
   });
-  for (const keeper of Object.values(world.keepers)) {
+  for (const [keeperKey, keeper] of Object.entries(world.keepers)) {
+    // The keeper you are heading to bounces higher and faces you, so the
+    // hand-over point reads from across the snowfield.
+    const isTarget = keeperKey === run.targetKey && !run.finished;
     keeper.userData.waveArm.rotation.z = -2.5 + Math.sin(elapsed * 5) * 0.28;
     if (keeper.userData.waveElbow) {
       keeper.userData.waveElbow.rotation.z = -0.35 + Math.sin(elapsed * 5 + 0.7) * 0.55;
@@ -455,7 +479,13 @@ function frame() {
       keeper.userData.head.rotation.z = Math.sin(elapsed * 2.6) * 0.05;
     }
     keeper.position.y = groundHeight(keeper.position.x, keeper.position.z)
-      + Math.abs(Math.sin(elapsed * 2.6)) * 0.16;
+      + Math.abs(Math.sin(elapsed * (isTarget ? 4.4 : 2.6))) * (isTarget ? 0.42 : 0.16);
+    if (isTarget) {
+      const want = Math.atan2(state.pos.x - keeper.position.x,
+        state.pos.z - keeper.position.z);
+      keeper.rotation.y += wrapAngle(want - keeper.rotation.y)
+        * (1 - Math.exp(-dt * 3));
+    }
   }
   if (scene.userData.riverMat) scene.userData.riverMat.uniforms.uTime.value = elapsed;
   animateLandmarks(world, elapsed);
@@ -465,10 +495,29 @@ function frame() {
   if (started && !shot) {
     const event = run.update(state.pos, elapsed);
     if (event) {
-      showBanner(event, run.finished ? run.scoreLine() : run.prompt());
-      if (music) {
-        music.playSfx(run.finished ? 'finish'
-          : event.startsWith('Collected') ? 'pickup' : 'deliver');
+      showBanner(event.title,
+        event.type === 'finish' ? `${event.sub} ${run.scoreLine()} · 按 R 再跑一趟` : event.sub,
+        event.type === 'finish' ? 6500 : 4200);
+      if (music) music.playSfx(event.type === 'finish' ? 'finish' : event.type);
+      // Long leg ahead on foot: nudge toward wheels or wings once.
+      if (event.type === 'pickup' && event.suggestedMode && state.mode === 'walk') {
+        setTimeout(() => showModeToast(event.suggestedMode === 'glide'
+          ? '长程上山 · 按 3 展开滑翔翼' : '长程 · 按 2 骑雪地摩托更快'), 900);
+      }
+    }
+  }
+  const eggPositions = animateEggs(eggs, elapsed);
+  if (started && !shot) {
+    const catWorld = new THREE.Vector3();
+    eggs.cat.getWorldPosition(catWorld);
+    eggPositions.cat = { x: catWorld.x, z: catWorld.z };
+    for (const ev of hunt.update(state.pos, eggPositions)) {
+      if (ev.type === 'found') {
+        showBanner(`🥚 发现彩蛋 · ${ev.egg.name}`,
+          `${ev.egg.found} 彩蛋 ${ev.count}/${ev.total}`, 4600);
+        if (music) music.playSfx('pickup');
+      } else {
+        showModeToast(`✨ ${ev.egg.near}`);
       }
     }
   }
@@ -476,9 +525,14 @@ function frame() {
   const target = run.target;
   world.pillar.position.set(target.x, groundHeight(target.x, target.z), target.z);
   world.pillar.rotation.y = elapsed * 0.8;
-  updateQuest(run, state.pos, MODES[state.mode].label);
+  // Pillar swells as you close in: a proximity heartbeat for the lost.
+  const targetDist = run.distanceTo(state.pos);
+  const swell = run.finished ? 0.6
+    : 1 + Math.max(0, 1 - targetDist / 160) * (0.55 + 0.3 * Math.sin(elapsed * 5));
+  world.pillar.scale.set(swell, 1, swell);
+  updateQuest(run, state.pos, MODES[state.mode].label, elapsed, camYaw, hunt.label());
   mapTimer -= dt;
-  if (mapTimer <= 0) { drawMinimap(state.pos, state.heading, run.targetKey); mapTimer = 0.12; }
+  if (mapTimer <= 0) { drawMinimap(state.pos, state.heading, run.targetKey, elapsed); mapTimer = 0.12; }
 
   // Gentle auto-follow: while moving and not dragging (and not just
   // after a drag), the camera eases in behind her heading so the view
@@ -543,7 +597,7 @@ window.__game = {
   get camDist() { return camDist; },
   get music() { return music; },
   toggleMusicMute, desiredMood,
-  colliders: world.colliders, collisionIndex,
+  colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs,
   groundHeight, PLACES,
   start() { markStarted(); },
 };

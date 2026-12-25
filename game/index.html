@@ -28,11 +28,13 @@
   #quest{top:14px;right:16px;text-align:right;max-width:230px}
   #quest .label{font-size:10.5px;letter-spacing:3.5px;color:#ffd98a;opacity:.95}
   #questText{font-size:12.5px;line-height:1.35;margin-top:4px}
-  #questDist{font-size:11.5px;margin-top:4px;opacity:.92}
+  #questDist{font-size:12.5px;margin-top:4px;color:#ffd98a}
+  #questMeta{font-size:11px;margin-top:3px;opacity:.92;letter-spacing:1px}
   #hud{left:16px;bottom:14px;font-size:10.5px;line-height:1.55}
   #hud b{color:#ffd98a;font-weight:600}
   #mode{font-size:12.5px;color:#ffe9b8;letter-spacing:.5px}
   #score{opacity:.92}
+  #eggs{color:#ffd98a;opacity:.95}
   #mapWrap{right:20px;bottom:16px;text-align:center}
   #minimap{width:96px;height:96px;border-radius:50%;
     border:2px solid rgba(255,240,210,.8);
@@ -49,6 +51,8 @@
   #help h2{margin:0 0 10px;font-size:27px;letter-spacing:2.5px;font-weight:600}
   #help p{margin:5px 0;font-size:15.5px;line-height:1.55}
   #help .start{margin-top:14px;color:#ffd98a;letter-spacing:1px}
+  #help .route{margin:12px 0 4px;font-size:16px;color:#ffd98a;letter-spacing:1px}
+  #help .keys{font-size:13.5px;opacity:.94;line-height:1.7}
   /* Settings: gear button + slider panel (Esc / Tab toggles). */
   #gearBtn{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:8;
     background:rgba(18,22,48,.45);color:#ffe9b8;border:1px solid rgba(255,230,190,.35);
@@ -89,9 +93,10 @@
   <p>雪峡信使 · deliver the dusk post across the canyon</p>
 </div>
 <div class="panel card" id="quest">
-  <div class="label">CURRENT DELIVERY</div>
+  <div class="label" id="questLabel">CURRENT DELIVERY</div>
   <div id="questText">—</div>
   <div id="questDist"></div>
+  <div id="questMeta"></div>
 </div>
 <div class="panel card" id="hud">
   <div id="mode">On foot</div>
@@ -99,6 +104,7 @@
   <div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Space</b> jump / climb</div>
   <div><b>Esc</b> settings 设置 · <b>M</b> music on/off 音乐开关</div>
   <div id="score"></div>
+  <div id="eggs"></div>
 </div>
 <div class="panel" id="mapWrap">
   <canvas id="minimap" width="380" height="380"></canvas>
@@ -127,10 +133,13 @@
   </div>
 </div>
 <div class="panel card" id="help">
-  <h2>The dusk post is waiting</h2>
-  <p>Carry letters between the village, ice lake, waterfall,</p>
-  <p>cable station and the lighthouse before the aurora fades.</p>
-  <p class="start"><b>Click or press any key to start</b></p>
+  <h2>雪峡信使 · The dusk post is waiting</h2>
+  <p>极光熄灭前，把五程邮包送遍雪峡。跟金色光柱和小地图金点走，</p>
+  <p>到守夜人身边自动取件/交付，每程计时评级 S / A / B / C。</p>
+  <p class="route">木屋村 → 冰湖 → 瀑布峡谷 → 缆车站 → 山顶灯塔 → 木屋村</p>
+  <p class="keys"><b>WASD</b> 跟随视角移动 · <b>拖动鼠标</b> 看方向 · <b>Shift</b> 加速 · <b>空格</b> 跳/爬升<br>
+  <b>1</b> 步行 · <b>2</b> 雪地摩托（长程推荐）· <b>3</b> 滑翔翼（上灯塔）· <b>R</b> 重跑路线 · 世界里藏了 5 个彩蛋，探索时留意提示</p>
+  <p class="start"><b>点击或按任意键开始 · Click or press any key to start</b></p>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>
