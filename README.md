@@ -51,6 +51,14 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - **Living weather**: clear aurora dusk, snowfall and blizzard fronts
   roll through on a cycle; blizzards close the fog in, thicken the
   snow, roar in the wind mix and shove the glider sideways.
+- **A lived-in canyon**: a crackling village campfire with rising
+  sparks and a kettle tripod, laundry swaying on the line, the red
+  post box, a hand-painted signpost, footprint and sled-track trails,
+  glowing ice cracks and aurora reflections with a full ice-fishing
+  kit on the lake, icicle curtains and foam rings at the falls,
+  bunting at the cable station, a beacon glow ring and prayer flags
+  at the lighthouse, snow-capped boulders, and a Milky Way band with
+  periodic shooting stars.
 - **Reindeer herd**: six deer graze and wander the flats (fast
   approaches startle them). Walk up and press **F** to hand-feed one
   for a befriended count and a 12-second speed blessing.
@@ -67,11 +75,12 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/sky.js` — dusk gradient, aurora, stars, snowfall
 - `game/src/player.js` — courier, snowmobile, glider and smooth movement
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
-- `tests/` — 240 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
+- `tests/` — 257 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), living-detail helpers, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
 - `game/src/music.js` — procedural background score + sound effects (WebAudio)
 - `game/src/quests.js` — delivery state machine, keeper lines, grading, guidance
 - `game/src/eggs.js` — five hidden easter eggs and the hunt logic
 - `game/src/gameplay.js` — ring race, weather cycle, reindeer herd
+- `game/src/details.js` — campfire, laundry, post box, ice cracks, icicles, Milky Way
 - `game/src/hud.js` — quest card, banner, minimap
 - `game/src/main.js` — scene assembly, input, camera, game loop
 - `main.ts` — hand-in program writing `dossier.json` via `vendor/makefun-game.ts`

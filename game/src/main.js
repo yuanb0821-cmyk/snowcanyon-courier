@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { buildTerrain, groundHeight, PLACES } from './terrain.js';
 import { buildLandmarks, animateLandmarks } from './landmarks.js';
 import { buildSky, animateSky } from './sky.js';
+import { buildDetails, animateDetails } from './details.js';
 import { buildCourier, moveCourier, MODES, wrapAngle } from './player.js';
 import { buildCollisionIndex, resolveCollisions } from './collision.js';
 import { DeliveryRun } from './quests.js';
@@ -62,6 +63,7 @@ buildTerrain(scene);
 const world = buildLandmarks(scene);
 const collisionIndex = buildCollisionIndex(world.colliders);
 const sky = buildSky(scene);
+const details = buildDetails(scene); // living-detail dressing: campfire, laundry, ice cracks…
 const courier = buildCourier(scene);
 const run = new DeliveryRun();
 const eggs = buildEggs(scene);
@@ -517,6 +519,7 @@ function frame() {
   if (scene.userData.riverMat) scene.userData.riverMat.uniforms.uTime.value = elapsed;
   animateLandmarks(world, elapsed);
   animateSky(sky, elapsed, state.pos);
+  animateDetails(details, elapsed);
 
   // Quest progress and the golden guide pillar.
   if (started && !shot) {
