@@ -35,6 +35,8 @@
   #mode{font-size:11.5px;color:#ffe9b8;letter-spacing:.5px}
   #score{opacity:.92}
   #eggs{color:#ffd98a;opacity:.95}
+  #gameplay{color:#8ff5dd;opacity:.96}
+  #weather{color:#bcd6ff;opacity:.92}
   #mapWrap{right:16px;bottom:12px;opacity:.94;text-align:center}
   #minimap{width:74px;height:74px;border-radius:50%;
     border:2px solid rgba(255,240,210,.8);
@@ -101,9 +103,11 @@
 <div class="panel card" id="hud">
   <div id="mode">On foot</div>
   <div><b>WASD</b> 跟随视角 · <b>Drag</b> look · <b>Shift</b> hurry · <b>Space</b> jump/climb</div>
-  <div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>Esc</b> 设置 · <b>M</b> music 音乐</div>
+  <div><b>1</b> walk · <b>2</b> snowmobile · <b>3</b> glide · <b>F</b> 喂驯鹿 · <b>Esc</b> 设置 · <b>M</b> music 音乐</div>
   <div id="score"></div>
   <div id="eggs"></div>
+  <div id="gameplay"></div>
+  <div id="weather"></div>
 </div>
 <div class="panel" id="mapWrap">
   <canvas id="minimap" width="380" height="380"></canvas>
@@ -137,7 +141,8 @@
   <p>到守夜人身边自动取件/交付，每程计时评级 S / A / B / C。</p>
   <p class="route">木屋村 → 冰湖 → 瀑布峡谷 → 缆车站 → 山顶灯塔 → 木屋村</p>
   <p class="keys"><b>WASD</b> 跟随视角移动 · <b>拖动鼠标</b> 看方向 · <b>Shift</b> 加速 · <b>空格</b> 跳/爬升<br>
-  <b>1</b> 步行 · <b>2</b> 雪地摩托（长程推荐）· <b>3</b> 滑翔翼（上灯塔）· <b>R</b> 重跑路线 · 世界里藏了 5 个彩蛋，探索时留意提示</p>
+  <b>1</b> 步行 · <b>2</b> 雪地摩托（长程推荐）· <b>3</b> 滑翔翼（上灯塔）· <b>R</b> 重跑路线 · 世界里藏了 5 个彩蛋，探索时留意提示<br>
+  <b>◎ 星环竞速</b>：顺序穿过 8 个发光星环计时评级（天环要滑翔）· <b>🦌 驯鹿</b>：靠近按 F 投喂得加速祝福 · 天气会变，暴风雪里滑翔有侧风</p>
   <p class="start"><b>点击或按任意键开始 · Click or press any key to start</b></p>
 </div>
 <script type="module" src="./src/main.js"></script>

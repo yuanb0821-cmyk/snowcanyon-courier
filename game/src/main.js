@@ -16,6 +16,10 @@ import { DeliveryRun } from './quests.js';
 import { showBanner, updateQuest, drawMinimap } from './hud.js';
 import { MusicEngine } from './music.js';
 import { buildEggs, animateEggs, EggHunt } from './eggs.js';
+import {
+  RingRace, buildRings, animateRings, WeatherCycle, WEATHERS,
+  Herd, buildHerd, animateHerd,
+} from './gameplay.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -62,6 +66,14 @@ const courier = buildCourier(scene);
 const run = new DeliveryRun();
 const eggs = buildEggs(scene);
 const hunt = new EggHunt();
+// Gameplay depth: ring race (best time persisted), living weather, deer herd.
+let raceBest = null;
+try { raceBest = parseFloat(localStorage.getItem('snowcanyon-ring-best')) || null; } catch {}
+const race = new RingRace(raceBest);
+const ringMeshes = buildRings(scene);
+const weather = new WeatherCycle(70);
+const herd = new Herd();
+const deerMeshes = buildHerd(scene, herd);
 // The cable-car cat rides gondola 0 around the line.
 eggs.cat.position.set(1.1, -2.0, 0.6); // on the snowy gondola roof
 eggs.cat.scale.setScalar(1.7);
@@ -247,8 +259,19 @@ function applyVehicleBlend(from, to, k) {
 
 // Restart the whole route from the village (R): fresh grades, courier
 // back at the start shelf, banner explains the new evening run.
+function feedDeer() {
+  const ev = herd.feed(state.pos, elapsed);
+  if (ev) {
+    showBanner('🦌 驯鹿吃到苔藓啦',
+      `已投喂 ${ev.count}/${ev.total} · 鹿之祝福加速 12 秒`, 3600);
+    if (music) music.playSfx('pickup');
+  } else if (herd.fedCount < 6) {
+    showModeToast('靠近驯鹿再按 F 投喂');
+  }
+}
 function restartRoute() {
   run.reset();
+  race.reset();
   state.pos.set(PLACES.village.x - 26, 0, PLACES.village.z + 34);
   state.pos.y = groundHeight(state.pos.x, state.pos.z);
   state.velX = state.velZ = state.speed = 0;
@@ -278,6 +301,7 @@ addEventListener('keydown', e => {
   if (k === 'shift') input.hurry = true;
   if (k === ' ') { input.jump = true; e.preventDefault(); }
   if (k === 'r') restartRoute();
+  if (k === 'f') feedDeer();
   if (k === '1') setMode('walk');
   if (k === '2') setMode('snowmobile');
   if (k === '3') setMode('glide');
@@ -336,7 +360,8 @@ if (shot) {
   camDist = camDistTarget = p.dist;
   camTargetSmooth.copy(state.pos).y += 4.2;
   setMode(p.mode, true);
-  if (shot === 'lake') { run.leg = 0; run.phase = 'deliver'; }
+  if (shot === 'lake') { run.leg = 0; run.phase = 'deliver'; race.active = true; race.next = 2; race.startedAt = -42; }
+  if (shot === 'village') { race.active = true; race.next = 1; race.startedAt = -18; herd.deer[0].fed = true; herd.deer[1].fed = true; }
   if (shot === 'lighthouse') { run.leg = 3; run.phase = 'deliver'; }
 }
 
@@ -410,7 +435,9 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
   if (started && !shot && !settingsOpen) {
-    moveCourier(state, input, dt, settings.moveSpeed, camYaw);
+    moveCourier(state, input, dt, settings.moveSpeed * herd.boostScale(elapsed), camYaw);
+    const gust = weather.gustForce(elapsed, state.mode);
+    state.pos.x += gust.x * dt; state.pos.z += gust.z * dt;
     // Solid world: slide out of cabins, trees, towers, keepers.
     const pushes = resolveCollisions(state.pos, state.pos.y, MODES[state.mode].radius, collisionIndex);
     if (pushes > 0 && music && Math.abs(state.speed) > 9 && elapsed - lastBumpAt > 0.45) {
@@ -521,6 +548,35 @@ function frame() {
       }
     }
   }
+  // Ring race / weather / herd tick.
+  animateRings(ringMeshes, race, elapsed);
+  animateHerd(deerMeshes, herd, elapsed);
+  if (started && !shot) {
+    herd.update(dt, elapsed, state.pos, Math.abs(state.speed));
+    const rev = race.update(state.pos, elapsed);
+    if (rev?.type === 'ring') {
+      showModeToast(`◎ ${rev.name} ${rev.index}/${rev.total} · 下一环已点亮`);
+      if (music) music.playSfx('pickup');
+    } else if (rev?.type === 'race-finish') {
+      showBanner(`🏁 星环竞速 ${rev.grade} 级 · ${rev.seconds.toFixed(1)}s`,
+        rev.isBest ? '新纪录！八环全穿 · 按 R 再跑' : '八环全穿 · 按 R 再跑', 6000);
+      if (music) music.playSfx('finish');
+      try { localStorage.setItem('snowcanyon-ring-best', String(race.best)); } catch {}
+    }
+    const front = weather.update(dt);
+    if (front) {
+      showModeToast(front === 'blizzard' ? '🌨 暴风雪来了 · 滑翔注意侧风'
+        : front === 'snowfall' ? '❄ 开始飘雪' : '✨ 云开雾散 · 极光回来了');
+    }
+  }
+  const wspec = weather.blended();
+  if (scene.fog) { scene.fog.near = wspec.fogNear; scene.fog.far = wspec.fogFar; }
+  sky.snow.material.opacity = Math.min(1, 0.35 + wspec.snow * 0.45);
+  sky.snow.material.size = 0.45 + wspec.snow * 0.35;
+  document.getElementById('gameplay').textContent =
+    `${race.label(elapsed)}　${herd.label(elapsed)}`;
+  document.getElementById('weather').textContent =
+    `天气 ${wspec.cn}${state.mode === 'glide' && wspec.wind > 3 ? ' · 侧风!' : ''}`;
   if (music) music.setMood(desiredMood()); // eases layers between moods
   const target = run.target;
   world.pillar.position.set(target.x, groundHeight(target.x, target.z), target.z);
@@ -580,7 +636,7 @@ function frame() {
   // Wind follows speed and the volume setting.
   if (windGain && audioCtx) {
     const speedFrac = Math.min(1, Math.abs(state.speed) / 44);
-    const targetGain = settings.volume * (0.015 + speedFrac * 0.11);
+    const targetGain = settings.volume * (0.015 + speedFrac * 0.11 + weather.blended().wind * 0.006);
     windGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.25);
     windFilter.frequency.setTargetAtTime(340 + speedFrac * 620, audioCtx.currentTime, 0.3);
   }
@@ -597,7 +653,7 @@ window.__game = {
   get camDist() { return camDist; },
   get music() { return music; },
   toggleMusicMute, desiredMood,
-  colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs,
+  colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs, race, weather, herd, feedDeer,
   groundHeight, PLACES,
   start() { markStarted(); },
 };

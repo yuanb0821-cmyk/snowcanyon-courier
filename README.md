@@ -44,6 +44,16 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
   under the ice, the cable-car cat, a lighthouse morse lamp spelling
   LOVE, an aurora lookout deck). Exploring near one whispers a hint;
   finding it banners the discovery and fills the HUD egg counter.
+- **Aurora Ring Race**: eight glowing checkpoint rings (ground gates
+  for the sled, sky rings for the wing) thread the canyon in order
+  against the clock — live HUD progress, S/A/B/C finish grade and a
+  persistent best time. The next ring pulses with a light beam.
+- **Living weather**: clear aurora dusk, snowfall and blizzard fronts
+  roll through on a cycle; blizzards close the fog in, thicken the
+  snow, roar in the wind mix and shove the glider sideways.
+- **Reindeer herd**: six deer graze and wander the flats (fast
+  approaches startle them). Walk up and press **F** to hand-feed one
+  for a befriended count and a 12-second speed blessing.
 - Movement is camera-relative and velocity-based (snappy acceleration,
   coasting, damped turning, slope slide; the snowmobile steers like a
   vehicle with a speed-sensitive turn radius, the wing banks toward
@@ -57,10 +67,11 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/sky.js` — dusk gradient, aurora, stars, snowfall
 - `game/src/player.js` — courier, snowmobile, glider and smooth movement
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
-- `tests/` — 217 headless checks: camera-relative movement, flow, easter eggs, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
+- `tests/` — 240 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
 - `game/src/music.js` — procedural background score + sound effects (WebAudio)
 - `game/src/quests.js` — delivery state machine, keeper lines, grading, guidance
 - `game/src/eggs.js` — five hidden easter eggs and the hunt logic
+- `game/src/gameplay.js` — ring race, weather cycle, reindeer herd
 - `game/src/hud.js` — quest card, banner, minimap
 - `game/src/main.js` — scene assembly, input, camera, game loop
 - `main.ts` — hand-in program writing `dossier.json` via `vendor/makefun-game.ts`

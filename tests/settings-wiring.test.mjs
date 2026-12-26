@@ -20,7 +20,7 @@ for (const id of ['setSens', 'setCam', 'setSpeed', 'setVol', 'oSens', 'oCam', 'o
 check('sensitivity scales drag yaw', /camYaw -= .*settings\.sensitivity/.test(main));
 check('sensitivity scales drag pitch', /camPitch = THREE\.MathUtils\.clamp\([\s\S]*?settings\.sensitivity/.test(main));
 check('camera distance setting drives camDistTarget', main.includes('settings.camDist + MODE_CAM_OFFSET'));
-check('move speed setting reaches moveCourier', main.includes('moveCourier(state, input, dt, settings.moveSpeed, camYaw)'));
+check('move speed setting reaches moveCourier', main.includes('moveCourier(state, input, dt, settings.moveSpeed * herd.boostScale(elapsed), camYaw)'));
 check('volume setting drives wind gain', main.includes('settings.volume *'));
 check('settings persist to localStorage', main.includes('localStorage.setItem(SETTINGS_KEY'));
 check('settings load from localStorage', main.includes('localStorage.getItem(SETTINGS_KEY'));
