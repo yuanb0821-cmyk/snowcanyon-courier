@@ -25,6 +25,14 @@ import {
   DayCycle, ShardHunt, buildShards, animateShards,
   buildGrotto, animateGrotto,
 } from './expansion.js';
+import {
+  SideQuests, buildVillagers, animateVillagers,
+  buildThermals, animateThermals, thermalLift,
+  SpringSoak, buildCodex, codexSummary,
+} from './living.js';
+import {
+  Fireworks, buildSkyLanterns, animateSkyLanterns, buildWisps, animateWisps,
+} from './spectacle.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -87,6 +95,18 @@ const grotto = buildGrotto(scene);
 const shardHunt = new ShardHunt();
 const shardMeshes = buildShards(scene);
 const dayCycle = new DayCycle();
+// Living world: villagers + side quests, thermal updrafts, spring soak.
+const sideQuests = new SideQuests();
+const villagers = buildVillagers(scene);
+const thermals = buildThermals(scene);
+const soak = new SpringSoak();
+let thermalRides = 0, wasInThermal = false;
+const fireworks = new Fireworks(scene);
+const skyLanterns = buildSkyLanterns(scene);
+const wisps = buildWisps(scene);
+function celebrate(x, z, n = 3) {
+  fireworks.launch(x, groundHeight(x, z) + 34, z, n);
+}
 // The cable-car cat rides gondola 0 around the line.
 eggs.cat.position.set(1.1, -2.0, 0.6); // on the snowy gondola roof
 eggs.cat.scale.setScalar(1.7);
@@ -282,6 +302,75 @@ function feedDeer() {
     showModeToast('靠近驯鹿再按 F 投喂');
   }
 }
+// Villager dialogue: E talks / advances lines; movement pauses while open.
+let dialogue = null; // { name, lines, i, event, villager }
+const dlgEl = document.getElementById('dialogue');
+function showDialogueLine() {
+  document.getElementById('dlgName').textContent =
+    `${dialogue.villager.name} · ${dialogue.villager.en}`;
+  document.getElementById('dlgText').textContent = dialogue.lines[dialogue.i];
+  document.getElementById('dlgNext').textContent =
+    dialogue.i < dialogue.lines.length - 1 ? 'E 继续 ▸' : 'E 结束 ▸';
+  dlgEl.classList.add('show');
+}
+function closeDialogue() {
+  const ev = dialogue?.event, v = dialogue?.villager;
+  dialogue = null; dlgEl.classList.remove('show');
+  if (ev === 'accept') showModeToast(`💬 支线接取 · 找${v.item}（小地图紫点）`);
+  if (ev === 'complete') {
+    celebrate(v.x, v.z, 4);
+    showBanner(`💬 支线完成 · ${v.name}`, v.reward, 5200);
+    if (music) music.playSfx('finish');
+  }
+}
+function interact() {
+  if (dialogue) {
+    dialogue.i++;
+    if (dialogue.i >= dialogue.lines.length) closeDialogue();
+    else showDialogueLine();
+    return;
+  }
+  // At the pools, soaking wins over chatting with the spring keeper.
+  if (soak.nearPool(state.pos) && soak.soak(state.pos, elapsed)) {
+    showBanner('♨ 泡进温泉啦', '雪莲温泉暖身 25 秒 · 速度提升', 4600);
+    if (music) music.playSfx('pickup');
+    return;
+  }
+  const talk = sideQuests.talk(state.pos, elapsed);
+  if (talk) {
+    dialogue = { ...talk, i: 0 };
+    showDialogueLine();
+    if (music) music.playSfx('pickup');
+    return;
+  }
+  const soaked = soak.soak(state.pos, elapsed);
+  if (soaked) {
+    showBanner('♨ 泡进温泉啦', '雪莲温泉暖身 25 秒 · 速度提升', 4600);
+    if (music) music.playSfx('pickup');
+  } else if (soak.nearPool(state.pos)) {
+    showModeToast('刚泡过，缓一会儿再来');
+  }
+}
+// Achievement codex (G): live progress across every system.
+let codexOpen = false;
+function renderCodex() {
+  const entries = buildCodex({
+    legsDone: run.results?.length ?? (run.finished ? 5 : run.leg),
+    raceBest: race.best, shards: shardHunt.count, eggs: hunt.count ?? 0,
+    sideDone: sideQuests.doneCount, deerFed: herd.fedCount,
+    soaks: soak.soaks, thermalRides,
+  });
+  document.getElementById('codexRows').innerHTML = entries.map(x =>
+    `<div class="codexRow${x.done ? ' done' : ''}"><span class="ic">${x.icon}</span>` +
+    `<span class="nm">${x.name}<small>${x.desc}</small></span>` +
+    `<span class="pg">${x.done ? '✓ ' : ''}${x.cur}/${x.goal}</span></div>`).join('');
+  return entries;
+}
+function toggleCodex(open) {
+  codexOpen = open === undefined ? !codexOpen : open;
+  if (codexOpen) renderCodex();
+  document.getElementById('codex').classList.toggle('open', codexOpen);
+}
 function restartRoute() {
   run.reset();
   race.reset();
@@ -303,7 +392,12 @@ function markStarted() {
 }
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (k === 'escape' || k === 'tab') { e.preventDefault(); toggleSettings(); return; }
+  if (k === 'escape' || k === 'tab') {
+    e.preventDefault();
+    if (codexOpen) toggleCodex(false); else toggleSettings();
+    return;
+  }
+  if (k === 'g') { markStarted(); toggleCodex(); return; }
   if (k === 'm') { ensureAudio(); toggleMusicMute(); return; }
   if (settingsOpen) return;
   markStarted();
@@ -315,6 +409,7 @@ addEventListener('keydown', e => {
   if (k === ' ') { input.jump = true; e.preventDefault(); }
   if (k === 'r') restartRoute();
   if (k === 'f') feedDeer();
+  if (k === 'e') interact();
   if (k === '1') setMode('walk');
   if (k === '2') setMode('snowmobile');
   if (k === '3') setMode('glide');
@@ -385,12 +480,22 @@ if (shot) {
     Object.assign(herd.deer[0], { x: 137, z: 211, heading: 2.3, state: 'graze', speed: 0 });
     Object.assign(herd.deer[1], { x: 158, z: 207, heading: -0.7, state: 'wander', speed: 0 });
     Object.assign(herd.deer[2], { x: 132, z: 224, heading: 1.1, state: 'graze', speed: 0 });
+    sideQuests.state.set('granny', 'active');
+    dialogue = { villager: villagers.figures[0].v,
+      lines: ['哎呀，信使丫头。风把我挂在村口的灯笼吹跑了，夜里它会自己发光，帮婆婆找回来吧。'],
+      i: 0, event: 'remind' };
+    showDialogueLine();
+    celebrate(150, 196, 4);
+    for (let i = 0; i < 22; i++) fireworks.update(0.045);
   }
   if (shot === 'lighthouse') { run.leg = 1; run.phase = 'pickup'; race.active = true; race.next = 4; race.startedAt = -63; }
   if (shot === 'grotto') {
     run.leg = 2; run.phase = 'deliver'; race.active = true; race.next = 5; race.startedAt = -74;
     shardHunt.found = new Set([0, 2, 3, 6, 7]); // HUD shows 5/12, grotto shard still glowing
     dayCycle.t = dayCycle.period * 0.52; // deep aurora night over the spring
+    soak.soaks = 1; soak.until = 9999; sideQuests.state.set('keeper-spring', 'done');
+    celebrate(322, 104, 4);
+    for (let i = 0; i < 22; i++) fireworks.update(0.045);
   }
 }
 
@@ -463,8 +568,21 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
-  if (started && !shot && !settingsOpen) {
-    moveCourier(state, input, dt, settings.moveSpeed * herd.boostScale(elapsed), camYaw);
+  if (started && !shot && !settingsOpen && !dialogue && !codexOpen) {
+    moveCourier(state, input, dt,
+      settings.moveSpeed * herd.boostScale(elapsed)
+        * sideQuests.blessingScale(elapsed) * soak.scale(elapsed), camYaw);
+    const lift = thermalLift(state.pos, state.mode);
+    if (lift > 0) {
+      state.pos.y += lift * dt;
+      state.vy = Math.max(state.vy, lift * 0.7);
+      if (!wasInThermal) {
+        thermalRides++;
+        showModeToast('🌀 乘上气流柱 · 爬升中！');
+        if (music) music.playSfx('switch');
+      }
+    }
+    wasInThermal = lift > 0;
     const gust = weather.gustForce(elapsed, state.mode);
     state.pos.x += gust.x * dt; state.pos.z += gust.z * dt;
     // Solid world: slide out of cabins, trees, towers, keepers.
@@ -553,6 +671,11 @@ function frame() {
   animateSky(sky, elapsed, state.pos);
   animateDetails(details, elapsed);
   animateGrotto(grotto, elapsed);
+  animateVillagers(villagers, sideQuests, elapsed, state.pos);
+  animateThermals(thermals, elapsed);
+  fireworks.update(dt);
+  animateSkyLanterns(skyLanterns, elapsed);
+  animateWisps(wisps, elapsed);
   animateShards(shardMeshes, shardHunt, elapsed);
   if (!shot) dayCycle.update(dt);
   { // Re-light the world for dusk / aurora night / dawn.
@@ -574,6 +697,7 @@ function frame() {
         event.type === 'finish' ? `${event.sub} ${run.scoreLine()} · 按 R 再跑一趟` : event.sub,
         event.type === 'finish' ? 6500 : 4200);
       if (music) music.playSfx(event.type === 'finish' ? 'finish' : event.type);
+      if (event.type === 'finish') celebrate(state.pos.x, state.pos.z, 6);
       // Long leg ahead on foot: nudge toward wheels or wings once.
       if (event.type === 'pickup' && event.suggestedMode && state.mode === 'walk') {
         setTimeout(() => showModeToast(event.suggestedMode === 'glide'
@@ -606,6 +730,7 @@ function frame() {
       showModeToast(`◎ ${rev.name} ${rev.index}/${rev.total} · 下一环已点亮`);
       if (music) music.playSfx('pickup');
     } else if (rev?.type === 'race-finish') {
+      celebrate(state.pos.x, state.pos.z, 5);
       showBanner(`🏁 星环竞速 ${rev.grade} 级 · ${rev.seconds.toFixed(1)}s`,
         rev.isBest ? '新纪录！八环全穿 · 按 R 再跑' : '八环全穿 · 按 R 再跑', 6000);
       if (music) music.playSfx('finish');
@@ -614,12 +739,19 @@ function frame() {
     const sev = shardHunt.update(state.pos);
     if (sev) {
       if (sev.achievement) {
+        celebrate(state.pos.x, state.pos.z, 5);
         showBanner(sev.achievement.title, sev.achievement.sub, 6000);
         if (music) music.playSfx('finish');
       } else {
         showBanner(`✦ 极光碎片 · ${sev.name}`, `已收集 ${sev.count}/${sev.total}`, 4200);
         if (music) music.playSfx('pickup');
       }
+    }
+    const fetched = sideQuests.update(state.pos);
+    if (fetched) {
+      showBanner(`💬 找到${fetched.villager.item}`,
+        `带回去给${fetched.villager.name}`, 4600);
+      if (music) music.playSfx('pickup');
     }
     const front = weather.update(dt);
     if (front) {
@@ -632,7 +764,9 @@ function frame() {
   sky.snow.material.opacity = Math.min(1, 0.35 + wspec.snow * 0.45);
   sky.snow.material.size = 0.45 + wspec.snow * 0.35;
   document.getElementById('gameplay').textContent =
-    `${race.label(elapsed)}　${herd.label(elapsed)}`;
+    `${race.label(elapsed)}　${herd.label(elapsed)}　${sideQuests.label()}` +
+    (soak.label(elapsed) ? `　${soak.label(elapsed)}` : '') +
+    (sideQuests.objective() ? `　${sideQuests.objective().label}` : '');
   document.getElementById('weather').textContent =
     `${dayCycle.label} · 天气 ${wspec.cn}${state.mode === 'glide' && wspec.wind > 3 ? ' · 侧风!' : ''}　${shardHunt.label()}`;
   if (music) music.setMood(desiredMood()); // eases layers between moods
@@ -646,7 +780,7 @@ function frame() {
   world.pillar.scale.set(swell, 1, swell);
   updateQuest(run, state.pos, MODES[state.mode].label, elapsed, camYaw, hunt.label());
   mapTimer -= dt;
-  if (mapTimer <= 0) { drawMinimap(state.pos, state.heading, run.targetKey, elapsed); mapTimer = 0.12; }
+  if (mapTimer <= 0) { drawMinimap(state.pos, state.heading, run.targetKey, elapsed, sideQuests.objective()); mapTimer = 0.12; }
 
   // Gentle auto-follow: while moving and not dragging (and not just
   // after a drag), the camera eases in behind her heading so the view
@@ -712,6 +846,7 @@ window.__game = {
   get music() { return music; },
   toggleMusicMute, desiredMood,
   colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs, race, weather, herd, feedDeer, shardHunt, dayCycle,
-  groundHeight, PLACES,
+  groundHeight, PLACES, sideQuests, soak, interact, toggleCodex, renderCodex,
+  get dialogue() { return dialogue; }, get thermalRides() { return thermalRides; }, fireworks, celebrate,
   start() { markStarted(); },
 };

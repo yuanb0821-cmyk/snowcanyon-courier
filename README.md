@@ -28,11 +28,18 @@ on a glider wing, under a fading sunset and the northern lights.
 | 🔮 Crystal Grotto & Hot Spring | Sixth region: crystal cave mouth with glowing teeth, steaming turquoise pools, vermilion gate, stone lanterns, shrine |
 | ✦ Aurora shards | 12 collectible shards hidden across all six regions, light beams to spot them, achievements at 4 / 8 / 12 |
 | 🌇🌌🌄 Day cycle | 300s dusk → aurora night → dawn; sun, fog, exposure and aurora strength re-light the whole world, HUD phase label |
+| 💬 Villager side quests | 4 residents （村长婆婆 / 冰钓翁 / 缆车检修员 / 守汤人） with name plates, ！markers and in-character dialogue (E); fetch-and-return errands, violet minimap objective, speed blessings |
+| 🌀 Thermal updrafts | 6 spiralling warm-air columns (canyon, lake shore, falls mist, grotto steam, lighthouse slope, village smoke) the glider rides to climb |
+| ♨ Hot-spring soak | Sit in the grotto pools (E) for a 25s warm speed buff, steam and all |
+| 📖 Achievement codex | G opens a codex tracking all 8 pursuits — post route, ring race, shards, eggs, side quests, herd, soak, thermals |
+| 🎆 Spectacle | Celebration fireworks on quest / race / achievement completions, drifting sky lanterns over village, lake and grotto, aurora spirit wisps |
 | ⚙ Settings | Sensitivity / camera distance / move speed / music & wind volume, persisted in localStorage |
 
-279 headless tests cover movement, camera-relative steering, quest flow,
+312 headless tests cover movement, camera-relative steering, quest flow,
 easter eggs, ring race / weather / herd logic, detail helpers, music,
-settings wiring, collision, day cycle and the shard hunt.
+settings wiring, collision, day cycle, the shard hunt, villager side
+quests and dialogue, thermal lift, the spring soak, the codex
+and firework physics.
 
 ## Play
 
@@ -75,6 +82,13 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
   a crystal-toothed cave mouth spilling teal light, three steaming
   turquoise pools in rock rims, a vermilion gate, stone lanterns and
   a shrine. Marked 冰洞温泉 on the minimap.
+- **Villagers**: four residents with ！markers — press **E** to talk,
+  run their errands (a lost lantern, the golden fish under the ice, a
+  spare cable-car gear, a snow-lotus herb) and earn speed blessings.
+  The violet minimap diamond marks the current side objective.
+- **Thermals & soak**: glide into a spiralling 🌀 column to climb on
+  warm air; press **E** at the grotto pools to ♨ soak for a warm buff.
+  Press **G** any time for the 📖 achievement codex.
 - **Aurora shards**: twelve glowing shards hide across all six
   regions (grotto heart, ice-lake whale back, falls mist, cable-car
   clouds, lighthouse beam…), each with a light beam; collecting

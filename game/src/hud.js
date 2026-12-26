@@ -48,7 +48,7 @@ export function updateQuest(run, pos, modeLabel, nowSeconds = 0, camYaw = 0, egg
   el('eggs').textContent = eggsLabel;
 }
 
-export function drawMinimap(pos, heading, targetKey, nowSeconds = 0) {
+export function drawMinimap(pos, heading, targetKey, nowSeconds = 0, sideObjective = null) {
   const cv = el('minimap'), ctx = cv.getContext('2d');
   const S = cv.width, half = S / 2, scale = S / WORLD;
   ctx.clearRect(0, 0, S, S);
@@ -97,6 +97,15 @@ export function drawMinimap(pos, heading, targetKey, nowSeconds = 0) {
     ctx.beginPath(); ctx.arc(px, py, key === targetKey ? 9 : 6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,247,232,0.95)';
     ctx.fillText(p.cn, px, py - 13);
+  }
+  // Side-quest objective: pulsing violet diamond.
+  if (sideObjective) {
+    const px = half + sideObjective.x * scale, py = half + sideObjective.z * scale;
+    const pulse = 1 + 0.25 * Math.sin(nowSeconds * 4);
+    ctx.save(); ctx.translate(px, py); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#c89bff';
+    const r = 8 * pulse; ctx.fillRect(-r / 1.4, -r / 1.4, r * 1.42, r * 1.42);
+    ctx.restore();
   }
   // Courier arrow.
   const cx = half + pos.x * scale, cy = half + pos.z * scale;
