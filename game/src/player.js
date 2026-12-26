@@ -97,6 +97,14 @@ export function buildFace(skinMat, opts = {}) {
     pupil.scale.set(1, 1.2, 0.5); pupil.castShadow = false; g.add(pupil);
     const glint = ball(0.02, basic(0xffffff), 0.165 * s, 0.11, 0.555);
     glint.castShadow = false; g.add(glint);
+    // Upper lid line + three lashes so the eyes read as drawn, not dots.
+    const lid = box(0.19, 0.035, 0.04, PAL.dark, 0.185 * s, 0.185, 0.5);
+    lid.rotation.z = 0.1 * s; lid.castShadow = false; g.add(lid);
+    for (let i = 0; i < 3; i++) {
+      const lash = box(0.03, 0.09, 0.03, PAL.dark,
+        (0.13 + i * 0.055) * s, 0.22, 0.49);
+      lash.rotation.z = (0.5 - i * 0.35) * s; lash.castShadow = false; g.add(lash);
+    }
     // Brow.
     const brow = box(0.2, 0.045, 0.05, PAL.hair, 0.19 * s, 0.24, 0.47);
     brow.rotation.z = -0.14 * s; brow.castShadow = false; g.add(brow);
@@ -113,6 +121,11 @@ export function buildFace(skinMat, opts = {}) {
   mouth.rotation.x = -0.25;
   mouth.castShadow = false;
   g.add(mouth);
+  // Lip gloss highlight + a tiny beauty mark under the left eye.
+  const gloss = ball(0.045, basic(0xe8a0a0), 0.05, -0.24, 0.5);
+  gloss.scale.set(1.4, 0.55, 0.4); gloss.castShadow = false; g.add(gloss);
+  const mole = ball(0.022, PAL.dark, -0.27, -0.06, 0.47);
+  mole.castShadow = false; g.add(mole);
   if (opts.beard) {
     const beard = ball(0.42, std(opts.beard, 1), 0, -0.34, 0.14);
     beard.scale.set(1.0, 0.95, 0.9); g.add(beard);
@@ -228,6 +241,18 @@ export function buildCourier(scene) {
   body.add(skirtIn);
   const hem = mesh(new THREE.TorusGeometry(0.56, 0.1, 10, 26), PAL.fur, 0, 0.9, 0);
   hem.rotation.x = Math.PI / 2; body.add(hem);
+  // Gold piping above the hem + embroidered chest trim: the uniform
+  // reads as a post service coat, not a plain red dress.
+  const piping = mesh(new THREE.TorusGeometry(0.6, 0.035, 8, 26), PAL.gold, 0, 1.06, 0);
+  piping.rotation.x = Math.PI / 2; piping.castShadow = false; body.add(piping);
+  for (const s of [-1, 1]) {
+    const trim = box(0.07, 0.85, 0.05, PAL.gold, 0.3 * s, 2.95, 0.58);
+    trim.rotation.z = -0.28 * s; trim.castShadow = false; body.add(trim);
+    const epaulette = box(0.42, 0.09, 0.3, PAL.gold, 0.68 * s, 3.42, 0);
+    epaulette.rotation.z = 0.16 * s; body.add(epaulette);
+  }
+  const badge = ball(0.11, PAL.gold, -0.42, 3.18, 0.55);
+  badge.scale.set(1, 1, 0.45); badge.castShadow = false; body.add(badge);
   const torso = capsule(0.62, 0.95, coat, 0, 2.55, 0);
   torso.scale.set(1.08, 1, 0.88); body.add(torso);
   const chest = ball(0.58, coat, 0, 2.95, 0.08);
@@ -265,9 +290,19 @@ export function buildCourier(scene) {
     strand.rotation.x = 0.35; strand.rotation.z = i * 0.12;
     headG.add(strand);
   }
+  // Hair shine band over the fringe.
+  const shine = mesh(new THREE.TorusGeometry(0.47, 0.05, 8, 20, Math.PI * 0.9),
+    std(0x8a5a34, 0.55), 0, 0.34, 0.18);
+  shine.rotation.set(0.5, 0, Math.PI * 0.05); shine.castShadow = false; headG.add(shine);
   for (const s of [-1, 1]) {
     const braid = capsule(0.11, 0.55, PAL.hair, 0.5 * s, -0.45, -0.05);
     braid.rotation.z = 0.1 * s; headG.add(braid);
+    // Braid segment rings so the plaits read as woven hair.
+    for (let i = 0; i < 3; i++) {
+      const seg = mesh(new THREE.TorusGeometry(0.115, 0.035, 6, 12),
+        std(0x5d3a20, 0.95), (0.5 + i * 0.018) * s, -0.28 - i * 0.24, -0.05);
+      seg.rotation.x = Math.PI / 2; seg.castShadow = false; headG.add(seg);
+    }
     const tie = ball(0.09, basic(0xffd98a), 0.53 * s, -0.82, -0.05);
     headG.add(tie);
   }
@@ -306,13 +341,22 @@ export function buildCourier(scene) {
   body.add(knot);
   const scarfTail = new THREE.Group();
   scarfTail.position.set(0.3, 3.52, -0.42);
-  const tailA = box(0.4, 0.95, 0.1, scarfMat, 0, -0.45, 0);
+  const tailA = box(0.42, 1.05, 0.1, scarfMat, 0, -0.5, 0);
   scarfTail.add(tailA);
+  // Woven red stripes across the tail so the flutter catches the eye.
+  for (let i = 0; i < 3; i++) {
+    const stripe = box(0.44, 0.13, 0.11, std(0xc23b2e, 0.92), 0, -0.28 - i * 0.3, 0);
+    stripe.castShadow = false; scarfTail.add(stripe);
+  }
   const tailB = new THREE.Group();
-  tailB.position.y = -0.92;
-  tailB.add(box(0.38, 0.8, 0.09, std(0xf2c264, 0.92), 0, -0.38, 0));
+  tailB.position.y = -1.02;
+  tailB.add(box(0.4, 0.88, 0.09, std(0xf2c264, 0.92), 0, -0.42, 0));
+  for (let i = 0; i < 2; i++) {
+    const stripe = box(0.42, 0.12, 0.1, std(0xc23b2e, 0.92), 0, -0.3 - i * 0.34, 0);
+    stripe.castShadow = false; tailB.add(stripe);
+  }
   for (let i = 0; i < 5; i++) {
-    tailB.add(box(0.055, 0.32, 0.045, scarfMat, -0.16 + i * 0.08, -0.92, 0));
+    tailB.add(box(0.055, 0.34, 0.045, scarfMat, -0.16 + i * 0.08, -1.02, 0));
   }
   scarfTail.add(tailB);
   body.add(scarfTail);
@@ -324,6 +368,11 @@ export function buildCourier(scene) {
   satchel.add(box(0.95, 0.85, 0.42, std(0x7a5230, 0.88), 0, 0, 0));
   satchel.add(box(1.0, 0.4, 0.47, coatDk, 0, 0.36, 0));
   const clasp = ball(0.09, PAL.gold, 0, 0.18, 0.26); satchel.add(clasp);
+  // Enamel post emblem on the flap.
+  const emblem = ball(0.17, basic(0x2c5a8c), 0.3, 0.34, 0.26);
+  emblem.scale.set(1, 1, 0.35); emblem.castShadow = false; satchel.add(emblem);
+  const emblemDot = ball(0.07, PAL.cream, 0.3, 0.34, 0.3);
+  emblemDot.scale.set(1, 1, 0.4); emblemDot.castShadow = false; satchel.add(emblemDot);
   const letter = box(0.66, 0.5, 0.05, PAL.cream, -0.1, 0.62, -0.05);
   letter.rotation.z = 0.18; satchel.add(letter);
   const stamp = box(0.18, 0.22, 0.06, basic(0xc23b2e), 0.08, 0.72, -0.05);

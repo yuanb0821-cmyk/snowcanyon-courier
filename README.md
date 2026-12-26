@@ -11,6 +11,25 @@ letters and parcels between Ember Village, Mirror Ice Lake, Veil Falls,
 the Cable Station and the Aurora Lighthouse, on foot, by snowmobile and
 on a glider wing, under a fading sunset and the northern lights.
 
+## What's in the world
+
+| System | What it does |
+| --- | --- |
+| 📮 Delivery chain | 5 timed, S/A/B/C-graded legs between 5 landmarks, keeper dialogue, guidance pillar + bearing arrow + dashed minimap route, overall grade + restart |
+| 🥾🛷🪂 Three travel modes | Walk / snowmobile / glider wing, camera-relative WASD, velocity movement, 0.65s blended mode switches with momentum kept |
+| ◎ Aurora Ring Race | 8 checkpoint rings (ground gates + sky rings) against the clock, live HUD, graded finish, persistent best time |
+| 🌨 Living weather | Clear aurora dusk → snowfall → blizzard cycle; blizzards close fog, thicken snow, roar in the wind mix and shove the glider sideways |
+| 🦌 Reindeer herd | 6 deer graze/wander/startle; hand-feed with **F** for a befriended count and a 12s speed blessing |
+| 🥚 Five easter eggs | Snowman family, whale under the ice, cable-car cat, morse LOVE lamp, aurora lookout — proximity whispers, discovery banners, HUD counter |
+| 🎵 Procedural score | Fully synthesized WebAudio music (no audio files) that re-arranges itself per mode and leg, plus synthesized SFX |
+| 🏕 Lived-in details | Campfire sparks, laundry line, red post box, bilingual signpost, footprints and sled tracks, glowing ice cracks, ice-fishing kit, icicle curtains, prayer flags, Milky Way + shooting stars |
+| 🧱 Solid world | ~2,000 colliders (cabins, trees, towers, keepers), slide-along-wall movement, camera anti-clip, slope slide |
+| ⚙ Settings | Sensitivity / camera distance / move speed / music & wind volume, persisted in localStorage |
+
+257 headless tests cover movement, camera-relative steering, quest flow,
+easter eggs, ring race / weather / herd logic, detail helpers, music,
+settings wiring and collision.
+
 ## Play
 
 Serve `game/` with any static server and open `index.html` in desktop

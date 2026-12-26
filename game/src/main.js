@@ -351,10 +351,11 @@ if (shot) {
   document.getElementById('help').style.display = 'none';
   document.getElementById('gearBtn').style.display = 'none';
   const poses = {
-    glide:      { pos: [104, 64, 158],   heading: 0.85, mode: 'glide',      yaw: 0.85 + Math.PI + 0.50, pitch: 0.03, dist: 13 },
-    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.95,                  pitch: 0.06, dist: 10.5 },
-    lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 0.95, pitch: 0.04, dist: 11.5 },
-    lighthouse: { pos: [-192, 102, -228], heading: -2.42, mode: 'glide',    yaw: 1.02,                  pitch: 0.03, dist: 17 },
+    // Cover: wing + lighthouse sky-ring + lighthouse + aurora in one frame.
+    glide:      { pos: [-150, 98, -188], heading: -2.37, mode: 'glide',      yaw: -2.37 + Math.PI + 0.38, pitch: 0.05, dist: 17 },
+    village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.95,                  pitch: 0.06, dist: 11.5 },
+    lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 0.95, pitch: 0.04, dist: 12.5 },
+    lighthouse: { pos: [-34, 56, -108],  heading: -2.44, mode: 'glide',      yaw: -2.44 + Math.PI + 0.45, pitch: 0.08, dist: 15 },
   };
   const p = poses[shot] || poses.glide;
   state.pos.set(p.pos[0], p.pos[1] || groundHeight(p.pos[0], p.pos[2]), p.pos[2]);
@@ -362,9 +363,17 @@ if (shot) {
   camDist = camDistTarget = p.dist;
   camTargetSmooth.copy(state.pos).y += 4.2;
   setMode(p.mode, true);
+  if (shot === 'glide') { run.leg = 3; run.phase = 'pickup'; race.active = true; race.next = 7; race.startedAt = -96; }
   if (shot === 'lake') { run.leg = 0; run.phase = 'deliver'; race.active = true; race.next = 2; race.startedAt = -42; }
-  if (shot === 'village') { race.active = true; race.next = 1; race.startedAt = -18; herd.deer[0].fed = true; herd.deer[1].fed = true; }
-  if (shot === 'lighthouse') { run.leg = 3; run.phase = 'deliver'; }
+  if (shot === 'village') {
+    race.active = true; race.next = 1; race.startedAt = -18;
+    herd.deer[0].fed = true; herd.deer[1].fed = true;
+    // Stage two deer by the campfire so the herd reads in the photo.
+    Object.assign(herd.deer[0], { x: 137, z: 211, heading: 2.3, state: 'graze', speed: 0 });
+    Object.assign(herd.deer[1], { x: 158, z: 207, heading: -0.7, state: 'wander', speed: 0 });
+    Object.assign(herd.deer[2], { x: 132, z: 224, heading: 1.1, state: 'graze', speed: 0 });
+  }
+  if (shot === 'lighthouse') { run.leg = 1; run.phase = 'pickup'; race.active = true; race.next = 4; race.startedAt = -63; }
 }
 
 // ---------------------------------------------------------------- poses
@@ -473,9 +482,14 @@ function frame() {
   courier.group.position.copy(state.pos);
   courier.group.rotation.y = state.heading;
   const stride = Math.min(Math.abs(state.speed) / 14, 1.6);
-  courier.scarfTail.rotation.x = 0.35 + Math.sin(elapsed * 6) * 0.2 + Math.abs(state.speed) * 0.02;
-  courier.scarfTail.rotation.z = Math.sin(elapsed * 4.3) * 0.16;
-  courier.tailB.rotation.x = Math.sin(elapsed * 7.3) * 0.35 + Math.abs(state.speed) * 0.012;
+  // Scarf streams harder the faster she goes (glide = full banner).
+  const wind = Math.min(Math.abs(state.speed) / 30, 1.4);
+  courier.scarfTail.rotation.x = 0.35 + Math.sin(elapsed * 6) * (0.2 + wind * 0.16)
+    + Math.abs(state.speed) * 0.028;
+  courier.scarfTail.rotation.z = Math.sin(elapsed * 4.3) * (0.16 + wind * 0.14);
+  courier.tailB.rotation.x = Math.sin(elapsed * 7.3) * (0.35 + wind * 0.3)
+    + Math.abs(state.speed) * 0.02;
+  courier.tailB.rotation.z = Math.cos(elapsed * 5.6) * (0.14 + wind * 0.16);
   courier.lantern.rotation.x = Math.sin(elapsed * 5.1) * (0.1 + stride * 0.14);
   courier.lantern.rotation.z = Math.cos(elapsed * 4.2) * 0.1;
   courier.wing.rotation.z = Math.sin(elapsed * 1.7) * 0.045;
