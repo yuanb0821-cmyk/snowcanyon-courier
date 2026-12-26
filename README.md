@@ -31,15 +31,19 @@ on a glider wing, under a fading sunset and the northern lights.
 | 💬 Villager side quests | 4 residents （村长婆婆 / 冰钓翁 / 缆车检修员 / 守汤人） with name plates, ！markers and in-character dialogue (E); fetch-and-return errands, violet minimap objective, speed blessings |
 | 🌀 Thermal updrafts | 6 spiralling warm-air columns (canyon, lake shore, falls mist, grotto steam, lighthouse slope, village smoke) the glider rides to climb |
 | ♨ Hot-spring soak | Sit in the grotto pools (E) for a 25s warm speed buff, steam and all |
-| 📖 Achievement codex | G opens a codex tracking all 8 pursuits — post route, ring race, shards, eggs, side quests, herd, soak, thermals |
+| 🎣 Ice-fishing minigame | At the glowing lake hole: cast (E), strike on the bobber dip, stop the sweeping needle in the shrinking green zone 3× to land one of 5 weighted species — the aurora salmon is the trophy |
+| ✉ Lost letters | 6 wind-stolen letters, one per region, each with a two-line story (the valley's little novel); collect all six for the finale |
+| 🌌 Aurora storm | Every ~3 minutes the sky erupts for 36s: aurora curtains surge past double strength under a meteor shower |
+| 📖 Achievement codex | G opens a codex tracking all 11 pursuits — post route, ring race, shards, eggs, side quests, herd, soak, thermals, fishing, letters, storm |
 | 🎆 Spectacle | Celebration fireworks on quest / race / achievement completions, drifting sky lanterns over village, lake and grotto, aurora spirit wisps |
 | ⚙ Settings | Sensitivity / camera distance / move speed / music & wind volume, persisted in localStorage |
 
-312 headless tests cover movement, camera-relative steering, quest flow,
+356 headless tests cover movement, camera-relative steering, quest flow,
 easter eggs, ring race / weather / herd logic, detail helpers, music,
 settings wiring, collision, day cycle, the shard hunt, villager side
-quests and dialogue, thermal lift, the spring soak, the codex
-and firework physics.
+quests and dialogue, thermal lift, the spring soak, the codex,
+firework physics, the ice-fishing state machine, the aurora-storm
+curve and the lost-letter hunt.
 
 ## Play
 
@@ -123,7 +127,7 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/sky.js` — dusk gradient, aurora, stars, snowfall
 - `game/src/player.js` — courier, snowmobile, glider and smooth movement
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
-- `tests/` — 279 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), living-detail helpers, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
+- `tests/` — 356 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), living-detail helpers, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
 - `game/src/music.js` — procedural background score + sound effects (WebAudio)
 - `game/src/quests.js` — delivery state machine, keeper lines, grading, guidance
 - `game/src/eggs.js` — five hidden easter eggs and the hunt logic

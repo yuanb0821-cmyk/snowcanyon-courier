@@ -176,6 +176,9 @@ export function buildCodex(s) {
     e('🦌', '驯鹿之友', '投喂驯鹿群', s.deerFed, 6),
     e('♨', '温泉客', '在冰洞温泉泡一次汤', s.soaks, 1),
     e('🪂', '乘风而行', '乘气流柱爬升一次', s.thermalRides, 1),
+    e('🎣', '冰湖钓手', '集齐五种鱼（极光鲑最难）', s.fishSpecies ?? 0, 5),
+    e('✉', '雪峡故事', '找回六封遗失的信', s.letters ?? 0, 6),
+    e('🌌', '极光爆发', '亲历一次极光爆发与流星雨', s.storms ?? 0, 1),
   ];
 }
 export function codexSummary(entries) {

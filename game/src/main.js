@@ -33,6 +33,10 @@ import {
 import {
   Fireworks, buildSkyLanterns, animateSkyLanterns, buildWisps, animateWisps,
 } from './spectacle.js';
+import {
+  IceFishing, buildFishing, animateFishing, AuroraStorm,
+  buildMeteors, animateMeteors, LostLetters, buildLetters, animateLetters,
+} from './deep.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -102,6 +106,13 @@ const thermals = buildThermals(scene);
 const soak = new SpringSoak();
 let thermalRides = 0, wasInThermal = false;
 const fireworks = new Fireworks(scene);
+// Depth round: ice fishing, aurora storm, lost letters.
+const fishing = new IceFishing();
+const fishingFx = buildFishing(scene);
+const storm = new AuroraStorm();
+const meteors = buildMeteors(scene);
+const letters = new LostLetters();
+const letterMeshes = buildLetters(scene);
 const skyLanterns = buildSkyLanterns(scene);
 const wisps = buildWisps(scene);
 function celebrate(x, z, n = 3) {
@@ -317,13 +328,41 @@ function closeDialogue() {
   const ev = dialogue?.event, v = dialogue?.villager;
   dialogue = null; dlgEl.classList.remove('show');
   if (ev === 'accept') showModeToast(`💬 支线接取 · 找${v.item}（小地图紫点）`);
+  if (ev === 'letters-complete') {
+    celebrate(state.pos.x, state.pos.z, 6);
+    showBanner('✉ 雪峡故事集齐', '六封遗失的信都找到了', 6000);
+    if (music) music.playSfx('finish');
+  }
   if (ev === 'complete') {
     celebrate(v.x, v.z, 4);
     showBanner(`💬 支线完成 · ${v.name}`, v.reward, 5200);
     if (music) music.playSfx('finish');
   }
 }
+function fishPress() {
+  const ev = fishing.press(state.pos, elapsed);
+  if (!ev) return false;
+  if (ev.type === 'cast') showModeToast('🎣 抛竿！盯着浮漂，咬钩按 E');
+  if (ev.type === 'spooked') showModeToast('🐟 太早啦，鱼被吓跑了');
+  if (ev.type === 'hooked') showModeToast('🎣 钩住了！针到绿区按 E 收线');
+  if (ev.type === 'escaped') showBanner('🐟 脱钩了…', '针停在绿区里才能收线，再试一次', 3600);
+  if (ev.type === 'caught') {
+    fishingFx.fishBody.material.color.set(ev.species.color);
+    fishingFx.leapAt = elapsed;
+    celebrate(FISHING_X(), FISHING_Z(), ev.complete ? 6 : 2);
+    showBanner(`🎣 钓到${ev.species.name} ${ev.cm}cm`,
+      ev.complete ? '五种鱼集齐 · 冰湖钓手！' :
+      ev.isNew ? `新图鉴！已集 ${ev.seen}/${ev.total} 种` : `图鉴 ${ev.seen}/${ev.total} 种`, 5200);
+    if (music) music.playSfx(ev.complete ? 'finish' : 'pickup');
+  }
+  return true;
+}
+const FISHING_X = () => fishingFx.bobber.position.x;
+const FISHING_Z = () => fishingFx.bobber.position.z;
 function interact() {
+  if (fishing.active || fishing.nearSpot(state.pos)) {
+    if (fishPress()) return;
+  }
   if (dialogue) {
     dialogue.i++;
     if (dialogue.i >= dialogue.lines.length) closeDialogue();
@@ -358,7 +397,8 @@ function renderCodex() {
     legsDone: run.results?.length ?? (run.finished ? 5 : run.leg),
     raceBest: race.best, shards: shardHunt.count, eggs: hunt.count ?? 0,
     sideDone: sideQuests.doneCount, deerFed: herd.fedCount,
-    soaks: soak.soaks, thermalRides,
+    soaks: soak.soaks, thermalRides, fishSpecies: fishing.speciesSeen.size,
+    letters: letters.count, storms: storm.witnessed,
   });
   document.getElementById('codexRows').innerHTML = entries.map(x =>
     `<div class="codexRow${x.done ? ' done' : ''}"><span class="ic">${x.icon}</span>` +
@@ -471,8 +511,19 @@ if (shot) {
   camDist = camDistTarget = p.dist;
   camTargetSmooth.copy(state.pos).y += 4.2;
   setMode(p.mode, true);
-  if (shot === 'glide') { run.leg = 3; run.phase = 'pickup'; race.active = true; race.next = 7; race.startedAt = -96; }
-  if (shot === 'lake') { run.leg = 0; run.phase = 'deliver'; race.active = true; race.next = 2; race.startedAt = -42; }
+  if (shot === 'glide') { run.leg = 3; run.phase = 'pickup'; race.active = true; race.next = 7; race.startedAt = -96;
+    storm.offset = storm.duration / 2; storm.witnessed = 1; // aurora storm peak + meteors on the cover
+  }
+  if (shot === 'lake') { run.leg = 0; run.phase = 'deliver'; race.active = true; race.next = 2; race.startedAt = -42;
+    // Stage the fishing minigame mid-reel with a fish leaping.
+    state.pos.set(-172, groundHeight(-172, 96), 96); state.heading = -0.5; camYaw = 2.2; camPitch = 0.1; camDist = camDistTarget = 13;
+    camTargetSmooth.copy(state.pos).y += 4.2; setMode('walk', true);
+    fishing.phase = 'reel'; fishing.reelRound = 1; fishing.reelStart = -0.42;
+    fishing.caught.push({ species: { name: '冰湖鳟' }, cm: 41 });
+    fishing.speciesSeen = new Set(['perch', 'trout', 'gold']);
+    fishingFx.fishBody.material.color.set(0xffc94d); fishingFx.leapAt = -0.55;
+    letters.found = new Set(['village', 'lake']);
+  }
   if (shot === 'village') {
     race.active = true; race.next = 1; race.startedAt = -18;
     herd.deer[0].fed = true; herd.deer[1].fed = true;
@@ -568,7 +619,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
-  if (started && !shot && !settingsOpen && !dialogue && !codexOpen) {
+  if (started && !shot && !settingsOpen && !dialogue && !codexOpen && !fishing.active) {
     moveCourier(state, input, dt,
       settings.moveSpeed * herd.boostScale(elapsed)
         * sideQuests.blessingScale(elapsed) * soak.scale(elapsed), camYaw);
@@ -677,6 +728,9 @@ function frame() {
   animateSkyLanterns(skyLanterns, elapsed);
   animateWisps(wisps, elapsed);
   animateShards(shardMeshes, shardHunt, elapsed);
+  animateFishing(fishingFx, fishing, elapsed);
+  animateLetters(letterMeshes, letters, elapsed);
+  animateMeteors(meteors, storm, elapsed, state.pos);
   if (!shot) dayCycle.update(dt);
   { // Re-light the world for dusk / aurora night / dawn.
     const L = dayCycle.lighting();
@@ -685,7 +739,7 @@ function frame() {
     renderer.toneMappingExposure = L.exposure;
     if (scene.fog) scene.fog.color.copy(L.fog);
     sky.auroras.forEach((m, i) => {
-      m.material.uniforms.uStrength.value = (0.88 - i * 0.16) * L.aurora;
+      m.material.uniforms.uStrength.value = (0.88 - i * 0.16) * L.aurora * storm.factor(elapsed);
     });
   }
 
@@ -753,6 +807,22 @@ function frame() {
         `带回去给${fetched.villager.name}`, 4600);
       if (music) music.playSfx('pickup');
     }
+    const fev = fishing.update(elapsed);
+    if (fev?.type === 'bite') { showModeToast('🎣 咬钩了！快按 E！'); if (music) music.playSfx('pickup'); }
+    if (fev?.type === 'missed') showModeToast('🐟 没赶上，鱼跑了');
+    if (storm.update(elapsed)) {
+      showBanner('🌌 极光爆发！', '流星雨划过雪峡 · 碎片的光更亮了', 5600);
+      if (music) music.playSfx('finish');
+    }
+    const lev = letters.update(state.pos);
+    if (lev && !dialogue) {
+      dialogue = { villager: { name: `✉ ${lev.letter.title}`, en: lev.letter.from },
+        lines: [...lev.letter.lines,
+          lev.complete ? '六封信集齐了——雪峡的故事，圆满了。' : `遗失信件 ${lev.count}/${lev.total}`],
+        i: 0, event: lev.complete ? 'letters-complete' : 'letter' };
+      showDialogueLine();
+      if (music) music.playSfx('pickup');
+    }
     const front = weather.update(dt);
     if (front) {
       showModeToast(front === 'blizzard' ? '🌨 暴风雪来了 · 滑翔注意侧风'
@@ -768,7 +838,20 @@ function frame() {
     (soak.label(elapsed) ? `　${soak.label(elapsed)}` : '') +
     (sideQuests.objective() ? `　${sideQuests.objective().label}` : '');
   document.getElementById('weather').textContent =
-    `${dayCycle.label} · 天气 ${wspec.cn}${state.mode === 'glide' && wspec.wind > 3 ? ' · 侧风!' : ''}　${shardHunt.label()}`;
+    `${dayCycle.label} · 天气 ${wspec.cn}${state.mode === 'glide' && wspec.wind > 3 ? ' · 侧风!' : ''}　${shardHunt.label()}　${letters.label()}` +
+    (fishing.label() ? `　${fishing.label()}` : '') +
+    (storm.factor(elapsed) > 1.3 ? '　🌌 极光爆发中' : '');
+  { // Reel needle bar: visible only while reeling.
+    const bar = document.getElementById('fishBar');
+    const reeling = fishing.phase === 'reel';
+    bar.classList.toggle('show', reeling);
+    if (reeling) {
+      const z = fishing.zone();
+      document.getElementById('fishZone').style.left = (z.lo * 100) + '%';
+      document.getElementById('fishZone').style.width = ((z.hi - z.lo) * 100) + '%';
+      document.getElementById('fishNeedle').style.left = (fishing.needle(elapsed) * 100) + '%';
+    }
+  }
   if (music) music.setMood(desiredMood()); // eases layers between moods
   const target = run.target;
   world.pillar.position.set(target.x, groundHeight(target.x, target.z), target.z);
@@ -847,6 +930,7 @@ window.__game = {
   toggleMusicMute, desiredMood,
   colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs, race, weather, herd, feedDeer, shardHunt, dayCycle,
   groundHeight, PLACES, sideQuests, soak, interact, toggleCodex, renderCodex,
-  get dialogue() { return dialogue; }, get thermalRides() { return thermalRides; }, fireworks, celebrate,
+  get dialogue() { return dialogue; }, get thermalRides() { return thermalRides; }, fireworks, celebrate, fishing, storm, letters, fishPress,
   start() { markStarted(); },
+  get elapsed() { return elapsed; },
 };

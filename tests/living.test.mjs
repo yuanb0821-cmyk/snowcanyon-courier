@@ -75,17 +75,17 @@ console.log('codex');
 {
   const fresh = buildCodex({ legsDone: 0, raceBest: null, shards: 0, eggs: 0,
     sideDone: 0, deerFed: 0, soaks: 0, thermalRides: 0 });
-  check('eight codex entries, none done fresh', fresh.length === 8
+  check('eleven codex entries, none done fresh', fresh.length === 11
     && fresh.every(x => !x.done));
   const full = buildCodex({ legsDone: 5, raceBest: 88.4, shards: 12, eggs: 5,
-    sideDone: 4, deerFed: 6, soaks: 1, thermalRides: 2 });
+    sideDone: 4, deerFed: 6, soaks: 1, thermalRides: 2, fishSpecies: 5, letters: 6, storms: 1 });
   check('all done when stats complete', full.every(x => x.done)
-    && codexSummary(full).includes('8/8'));
+    && codexSummary(full).includes('11/11'));
   const mid = buildCodex({ legsDone: 3, raceBest: null, shards: 5, eggs: 2,
     sideDone: 1, deerFed: 6, soaks: 0, thermalRides: 1 });
   check('progress clamps + partial done', mid[0].cur === 3 && !mid[0].done
     && mid.find(x => x.name === '驯鹿之友').done
-    && codexSummary(mid).includes('2/8'));
+    && codexSummary(mid).includes('2/11'));
 }
 
 console.log(`\nliving: ${pass} passed, ${fail} failed`);
