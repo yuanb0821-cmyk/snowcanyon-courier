@@ -57,7 +57,7 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/sky.js` — dusk gradient, aurora, stars, snowfall
 - `game/src/player.js` — courier, snowmobile, glider and smooth movement
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
-- `tests/` — headless movement / world-collision / settings checks (`node --experimental-loader ./tests/three-loader.mjs tests/movement.test.mjs`)
+- `tests/` — 217 headless checks: camera-relative movement, flow, easter eggs, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
 - `game/src/music.js` — procedural background score + sound effects (WebAudio)
 - `game/src/quests.js` — delivery state machine, keeper lines, grading, guidance
 - `game/src/eggs.js` — five hidden easter eggs and the hunt logic

@@ -112,7 +112,7 @@ export function buildSky(scene) {
     const col = new THREE.Color(0x8d7bb8).lerp(new THREE.Color(0xffb287), warmSide * 0.75);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: disc, color: col, transparent: true,
-      opacity: 0.2 + rand() * 0.22, depthWrite: false, fog: false,
+      opacity: 0.26 + rand() * 0.26, depthWrite: false, fog: false,
     }));
     sp.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
     sp.scale.set(420 + rand() * 520, 60 + rand() * 90, 1);
@@ -136,7 +136,7 @@ export function buildSky(scene) {
         uBand: { value: band },
         uColA: { value: auroraCols[band][0] },
         uColB: { value: auroraCols[band][1] },
-        uStrength: { value: 0.66 - band * 0.13 },
+        uStrength: { value: 0.88 - band * 0.16 },
       },
       vertexShader: `varying vec2 vUv; uniform float uTime; uniform float uBand;
         void main(){

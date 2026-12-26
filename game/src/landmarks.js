@@ -160,7 +160,7 @@ function cabin(x, z, ry, scale = 1, rand = Math.random) {
   g.add(box(3.4, 0.35, 1.6, stone, 0, 0.55, 5.2)); // step
   const lampDot = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), windowGlow);
   lampDot.position.set(1.7, 3.5, 4.45); g.add(lampDot);
-  const lamp = new THREE.PointLight(0xffb45e, 34, 48, 1.9);
+  const lamp = new THREE.PointLight(0xffb45e, 20, 44, 1.9);
   lamp.position.set(0, 4.2, 7.5); g.add(lamp);
   // Warm light pool spilling onto the snow in front.
   const pool = new THREE.Mesh(new THREE.CircleGeometry(8.5, 24),

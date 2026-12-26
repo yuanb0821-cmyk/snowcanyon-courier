@@ -437,7 +437,7 @@ export function buildCourier(scene) {
     blending: THREE.AdditiveBlending,
   }));
   halo.scale.setScalar(2.8); halo.position.copy(lampDot.position); sled.add(halo);
-  const headlamp = new THREE.PointLight(0xffe2a8, 130, 80, 1.8);
+  const headlamp = new THREE.PointLight(0xffe2a8, 42, 60, 1.8);
   headlamp.position.set(0, 1.25, 3.5); sled.add(headlamp);
   const cone = mesh(new THREE.ConeGeometry(3.6, 18, 20, 1, true),
     new THREE.MeshBasicMaterial({
