@@ -15,6 +15,7 @@ export const PLACES = {
   waterfall: { x: -70,  z: -150, name: 'Veil Falls',      cn: '瀑布峡谷' },
   cable:     { x: 210,  z: -60,  name: 'Cable Station',   cn: '缆车站' },
   lighthouse:{ x: -260, z: -300, name: 'Aurora Lighthouse', cn: '山顶灯塔' },
+  grotto:    { x: 320,  z: 110,  name: 'Crystal Grotto',  cn: '冰洞温泉' },
 };
 
 function ridge(x, z, seed) {
@@ -38,6 +39,8 @@ export function groundHeight(x, z) {
   h = THREE.MathUtils.lerp(34, h, THREE.MathUtils.smoothstep(cabD, 45, 120));
   const lhD = Math.hypot(x - PLACES.lighthouse.x, z - PLACES.lighthouse.z);
   h += 95 * Math.exp(-Math.pow(lhD / 150, 2));                  // lighthouse peak
+  const groD = Math.hypot(x - PLACES.grotto.x, z - PLACES.grotto.z);
+  h = THREE.MathUtils.lerp(22, h, THREE.MathUtils.smoothstep(groD, 62, 140)); // grotto shelf
   const fallD = Math.hypot(x - PLACES.waterfall.x, z - PLACES.waterfall.z);
   h = THREE.MathUtils.lerp(-10, h, THREE.MathUtils.smoothstep(fallD, 40, 110));
   return h;

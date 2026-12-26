@@ -862,6 +862,7 @@ export function buildLandmarks(scene) {
     if (slope > 11) continue;
     if (Object.values(PLACES).some(pl => Math.hypot(x - pl.x, z - pl.z) < 46)) continue;
     if (Math.hypot(x - PLACES.lake.x, z - PLACES.lake.z) < 98) continue;
+    if (Math.hypot(x - PLACES.grotto.x, z - PLACES.grotto.z) < 78) continue; // keep the spring clearing open
     const sc = 0.7 + rand() * 1.15;
     const lean = (rand() - 0.5) * 0.045;
     q.setFromEuler(new THREE.Euler(lean, rand() * Math.PI * 2, lean));

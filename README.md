@@ -8,7 +8,8 @@ Entered in [Make the best open world game](https://make.fun/bounty/best-open-wor
 
 An open-world dusk delivery game. You are the canyon post courier: carry
 letters and parcels between Ember Village, Mirror Ice Lake, Veil Falls,
-the Cable Station and the Aurora Lighthouse, on foot, by snowmobile and
+the Cable Station, the Aurora Lighthouse and the Crystal Grotto hot
+spring, on foot, by snowmobile and
 on a glider wing, under a fading sunset and the northern lights.
 
 ## What's in the world
@@ -24,11 +25,14 @@ on a glider wing, under a fading sunset and the northern lights.
 | 🎵 Procedural score | Fully synthesized WebAudio music (no audio files) that re-arranges itself per mode and leg, plus synthesized SFX |
 | 🏕 Lived-in details | Campfire sparks, laundry line, red post box, bilingual signpost, footprints and sled tracks, glowing ice cracks, ice-fishing kit, icicle curtains, prayer flags, Milky Way + shooting stars |
 | 🧱 Solid world | ~2,000 colliders (cabins, trees, towers, keepers), slide-along-wall movement, camera anti-clip, slope slide |
+| 🔮 Crystal Grotto & Hot Spring | Sixth region: crystal cave mouth with glowing teeth, steaming turquoise pools, vermilion gate, stone lanterns, shrine |
+| ✦ Aurora shards | 12 collectible shards hidden across all six regions, light beams to spot them, achievements at 4 / 8 / 12 |
+| 🌇🌌🌄 Day cycle | 300s dusk → aurora night → dawn; sun, fog, exposure and aurora strength re-light the whole world, HUD phase label |
 | ⚙ Settings | Sensitivity / camera distance / move speed / music & wind volume, persisted in localStorage |
 
-257 headless tests cover movement, camera-relative steering, quest flow,
+279 headless tests cover movement, camera-relative steering, quest flow,
 easter eggs, ring race / weather / herd logic, detail helpers, music,
-settings wiring and collision.
+settings wiring, collision, day cycle and the shard hunt.
 
 ## Play
 
@@ -67,6 +71,17 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
   for the sled, sky rings for the wing) thread the canyon in order
   against the clock — live HUD progress, S/A/B/C finish grade and a
   persistent best time. The next ring pulses with a light beam.
+- **Crystal Grotto & Hot Spring**: a sixth region on the east shelf —
+  a crystal-toothed cave mouth spilling teal light, three steaming
+  turquoise pools in rock rims, a vermilion gate, stone lanterns and
+  a shrine. Marked 冰洞温泉 on the minimap.
+- **Aurora shards**: twelve glowing shards hide across all six
+  regions (grotto heart, ice-lake whale back, falls mist, cable-car
+  clouds, lighthouse beam…), each with a light beam; collecting
+  4 / 8 / 12 earns achievements, tracked in the HUD.
+- **Day cycle**: every 300 seconds the world turns from golden dusk
+  through deep aurora night (sun dies, fog darkens, aurora blazes)
+  to pale dawn; the HUD shows 🌇/🌌/🌄.
 - **Living weather**: clear aurora dusk, snowfall and blizzard fronts
   roll through on a cycle; blizzards close the fog in, thicken the
   snow, roar in the wind mix and shove the glider sideways.
@@ -94,7 +109,7 @@ Chrome. No network requests; three.js is vendored under `game/vendor/`.
 - `game/src/sky.js` — dusk gradient, aurora, stars, snowfall
 - `game/src/player.js` — courier, snowmobile, glider and smooth movement
 - `game/src/collision.js` — spatial-hash collision vs ~2000 registered obstacles
-- `tests/` — 257 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), living-detail helpers, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
+- `tests/` — 279 headless checks: camera-relative movement, flow, easter eggs, gameplay (ring race / weather / herd), living-detail helpers, music, settings wiring, world collision (`node --experimental-loader ./tests/three-loader.mjs tests/<name>.test.mjs`)
 - `game/src/music.js` — procedural background score + sound effects (WebAudio)
 - `game/src/quests.js` — delivery state machine, keeper lines, grading, guidance
 - `game/src/eggs.js` — five hidden easter eggs and the hunt logic

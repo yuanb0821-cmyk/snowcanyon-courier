@@ -21,6 +21,10 @@ import {
   RingRace, buildRings, animateRings, WeatherCycle, WEATHERS,
   Herd, buildHerd, animateHerd,
 } from './gameplay.js';
+import {
+  DayCycle, ShardHunt, buildShards, animateShards,
+  buildGrotto, animateGrotto,
+} from './expansion.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -47,8 +51,10 @@ sun.shadow.camera.far = 1800;
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 1.4;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0x8498ee, 0xba8f96, 0.98));
-scene.add(new THREE.AmbientLight(0x4a4484, 0.3));
+const hemi = new THREE.HemisphereLight(0x8498ee, 0xba8f96, 0.98);
+scene.add(hemi);
+const ambient = new THREE.AmbientLight(0x4a4484, 0.3);
+scene.add(ambient);
 // Warm snow-bounce fill from the east so shadow sides keep colour
 // instead of falling to flat violet (keeps the courier readable).
 const bounce = new THREE.DirectionalLight(0xffb287, 0.68);
@@ -76,6 +82,11 @@ const ringMeshes = buildRings(scene);
 const weather = new WeatherCycle(70);
 const herd = new Herd();
 const deerMeshes = buildHerd(scene, herd);
+// Final expansion: crystal grotto region, aurora shards, day cycle.
+const grotto = buildGrotto(scene);
+const shardHunt = new ShardHunt();
+const shardMeshes = buildShards(scene);
+const dayCycle = new DayCycle();
 // The cable-car cat rides gondola 0 around the line.
 eggs.cat.position.set(1.1, -2.0, 0.6); // on the snowy gondola roof
 eggs.cat.scale.setScalar(1.7);
@@ -356,6 +367,8 @@ if (shot) {
     village:    { pos: [146, 0, 220],    heading: 0.25, mode: 'walk',       yaw: 0.95,                  pitch: 0.06, dist: 11.5 },
     lake:       { pos: [-172, 0, 92],    heading: -1.0, mode: 'snowmobile', yaw: -1.0 + Math.PI + 0.95, pitch: 0.04, dist: 12.5 },
     lighthouse: { pos: [-34, 56, -108],  heading: -2.44, mode: 'glide',      yaw: -2.44 + Math.PI + 0.45, pitch: 0.08, dist: 15 },
+    // New region: courier at the steaming pools, crystal cave + gate behind.
+    grotto:     { pos: [302, 0, 150],    heading: 2.95,  mode: 'walk',       yaw: 2.95 + Math.PI - 0.55, pitch: 0.15, dist: 17 }, 
   };
   const p = poses[shot] || poses.glide;
   state.pos.set(p.pos[0], p.pos[1] || groundHeight(p.pos[0], p.pos[2]), p.pos[2]);
@@ -374,6 +387,11 @@ if (shot) {
     Object.assign(herd.deer[2], { x: 132, z: 224, heading: 1.1, state: 'graze', speed: 0 });
   }
   if (shot === 'lighthouse') { run.leg = 1; run.phase = 'pickup'; race.active = true; race.next = 4; race.startedAt = -63; }
+  if (shot === 'grotto') {
+    run.leg = 2; run.phase = 'deliver'; race.active = true; race.next = 5; race.startedAt = -74;
+    shardHunt.found = new Set([0, 2, 3, 6, 7]); // HUD shows 5/12, grotto shard still glowing
+    dayCycle.t = dayCycle.period * 0.52; // deep aurora night over the spring
+  }
 }
 
 // ---------------------------------------------------------------- poses
@@ -534,6 +552,19 @@ function frame() {
   animateLandmarks(world, elapsed);
   animateSky(sky, elapsed, state.pos);
   animateDetails(details, elapsed);
+  animateGrotto(grotto, elapsed);
+  animateShards(shardMeshes, shardHunt, elapsed);
+  if (!shot) dayCycle.update(dt);
+  { // Re-light the world for dusk / aurora night / dawn.
+    const L = dayCycle.lighting();
+    sun.intensity = L.sun; hemi.intensity = L.hemi; ambient.intensity = L.ambient;
+    bounce.intensity = L.bounce; auroraLight.intensity = L.auroraLight;
+    renderer.toneMappingExposure = L.exposure;
+    if (scene.fog) scene.fog.color.copy(L.fog);
+    sky.auroras.forEach((m, i) => {
+      m.material.uniforms.uStrength.value = (0.88 - i * 0.16) * L.aurora;
+    });
+  }
 
   // Quest progress and the golden guide pillar.
   if (started && !shot) {
@@ -580,6 +611,16 @@ function frame() {
       if (music) music.playSfx('finish');
       try { localStorage.setItem('snowcanyon-ring-best', String(race.best)); } catch {}
     }
+    const sev = shardHunt.update(state.pos);
+    if (sev) {
+      if (sev.achievement) {
+        showBanner(sev.achievement.title, sev.achievement.sub, 6000);
+        if (music) music.playSfx('finish');
+      } else {
+        showBanner(`✦ 极光碎片 · ${sev.name}`, `已收集 ${sev.count}/${sev.total}`, 4200);
+        if (music) music.playSfx('pickup');
+      }
+    }
     const front = weather.update(dt);
     if (front) {
       showModeToast(front === 'blizzard' ? '🌨 暴风雪来了 · 滑翔注意侧风'
@@ -593,7 +634,7 @@ function frame() {
   document.getElementById('gameplay').textContent =
     `${race.label(elapsed)}　${herd.label(elapsed)}`;
   document.getElementById('weather').textContent =
-    `天气 ${wspec.cn}${state.mode === 'glide' && wspec.wind > 3 ? ' · 侧风!' : ''}`;
+    `${dayCycle.label} · 天气 ${wspec.cn}${state.mode === 'glide' && wspec.wind > 3 ? ' · 侧风!' : ''}　${shardHunt.label()}`;
   if (music) music.setMood(desiredMood()); // eases layers between moods
   const target = run.target;
   world.pillar.position.set(target.x, groundHeight(target.x, target.z), target.z);
@@ -670,7 +711,7 @@ window.__game = {
   get camDist() { return camDist; },
   get music() { return music; },
   toggleMusicMute, desiredMood,
-  colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs, race, weather, herd, feedDeer,
+  colliders: world.colliders, collisionIndex, run, restartRoute, hunt, eggs, race, weather, herd, feedDeer, shardHunt, dayCycle,
   groundHeight, PLACES,
   start() { markStarted(); },
 };
